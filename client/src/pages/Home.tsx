@@ -7,7 +7,7 @@ import { useEditorStore } from '../stores/editorStore';
 import { useThemeStore } from '../stores/themeStore';
 import { apiClient } from '../services/api';
 import { computeWordDiff, DiffToken, lookupSynonyms } from '../utils/wordDiff';
-import { ExportFormat, exportPlagiarismAuditPdf } from '../utils/export';
+import { ExportFormat } from '../utils/export';
 import {
   Sparkles,
   Clipboard,
@@ -3731,26 +3731,6 @@ export function Home() {
                 <ShieldCheck size={20} color={isDark ? '#cbe6ac' : '#3b6f28'} /> Originality & Plagiarism Report
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  onClick={() => plagiarismReport && exportPlagiarismAuditPdf(plagiarismReport, outputText)}
-                  title="Download Official PDF Audit Report"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    border: isDark ? '1px solid rgba(186, 215, 151, 0.4)' : '1px solid #cbe6ac',
-                    background: isDark ? 'rgba(186, 215, 151, 0.15)' : '#ffffff',
-                    color: isDark ? '#cbe6ac' : '#2d5a1e',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Download size={13} />
-                  <span>PDF Audit</span>
-                </button>
                 <button
                   onClick={handleCheckPlagiarism}
                   disabled={isScanningPlagiarism}

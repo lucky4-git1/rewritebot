@@ -17,8 +17,17 @@ import { IAIProvider } from './types';
 import { DiagnosticLogger } from '../utils/diagnostics';
 import { sanitizeNGrams } from './NGramSanitizer';
 import { MultiSourceSearchEngine } from './MultiSourceSearchEngine';
-import { qualityGate } from './QualityGate';
+import { qualityGate, QualityEvaluationResult } from './QualityGate';
 import { linguisticEvaluator, LinguisticEvaluationResult } from './LinguisticEvaluator';
+import { postProcessHumanizeText } from './HumanizerPostProcessor';
+
+interface EvaluatedCandidate {
+  response: AIResponse;
+  text: string;
+  lingEval: LinguisticEvaluationResult;
+  factEval: QualityEvaluationResult;
+  combinedScore: number;
+}
 
 /**
  * Main orchestrator for AI operations
@@ -29,6 +38,61 @@ export class AIOrchestrator {
 
   constructor() {
     this.promptEngine = new PromptEngine();
+  }
+
+  /**
+   * Evaluate a generated candidate uniformly with LinguisticEvaluator + QualityGate
+   */
+  private evaluateCandidate(
+    originalText: string,
+    candidateResponse: AIResponse,
+    mode: string
+  ): EvaluatedCandidate {
+    const lingEval = linguisticEvaluator.evaluate(originalText, candidateResponse.text, 82, mode);
+    const factEval = qualityGate.evaluateQuality(originalText, candidateResponse.text, mode);
+    const combinedScore = factEval.passed
+      ? lingEval.totalScore
+      : Math.max(0, lingEval.totalScore - 30);
+
+    return {
+      response: candidateResponse,
+      text: candidateResponse.text,
+      lingEval,
+      factEval,
+      combinedScore,
+    };
+  }
+
+  /**
+   * Detect whether a resolved provider is a local/CPU model (Ollama, LM Studio, Ari)
+   */
+  private isLocalOrAriProvider(provider: IAIProvider, modelId?: string): boolean {
+    const providerBaseUrl = (provider as any).baseUrl as string | undefined;
+    return Boolean(
+      provider.type === 'ollama' ||
+      provider.name.toLowerCase().includes('ollama') ||
+      (modelId && modelId.toLowerCase().includes('ari')) ||
+      (providerBaseUrl && (providerBaseUrl.includes('localhost') || providerBaseUrl.includes('trycloudflare.com')))
+    );
+  }
+
+  /**
+   * Strip reasoning tags, synthetic artifacts, and foreign glyph leaks
+   */
+  private sanitizeGeneratedText(text: string, language?: string): string {
+    let cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+
+    if (!language || language === 'en' || language === 'auto') {
+      cleaned = cleaned
+        .replace(/<Task[^>]*>.*?$/gis, '')
+        .replace(/<\/?(?:unk|none|response|im_end|endoftext)>.*?$/gis, '')
+        .replace(/[\u0E00-\u0E7F]+/g, '')
+        .replace(/(?:à¸[^\s]+|à¹[^\s]+)+/g, '')
+        .replace(/[^\x00-\x7F\u00C0-\u024F\u1E00-\u1EFF\u2010-\u2027\u2030-\u205E\u20A0-\u20CF\u2100-\u214F\s]+$/g, '')
+        .trim();
+    }
+
+    return cleaned;
   }
 
   /**
@@ -68,11 +132,7 @@ export class AIOrchestrator {
       );
     }
 
-    const providerBaseUrl = (provider as any).baseUrl as string | undefined;
-    const isLocalOrAri = provider.type === 'ollama' || 
-                         provider.name.toLowerCase().includes('ollama') || 
-                         (request.modelId && request.modelId.toLowerCase().includes('ari')) ||
-                         (providerBaseUrl && (providerBaseUrl.includes('localhost') || providerBaseUrl.includes('trycloudflare.com')));
+    const isLocalOrAri = this.isLocalOrAriProvider(provider, request.modelId);
 
     // Build authoritative system prompt and clean user prompt
     // For local/Ari models, use the specialized compact prompt format they were fine-tuned on (saves 15-20s of prompt evaluation on CPU)
@@ -107,6 +167,7 @@ export class AIOrchestrator {
       });
       
       const response = await provider.generate(providerRequest);
+      response.text = this.sanitizeGeneratedText(response.text, request.language);
       const latency = Date.now() - startTime;
 
       diag?.log('PROVIDER_RESPONSE_RECEIVED', {
@@ -126,137 +187,185 @@ export class AIOrchestrator {
       const isParaphraseOrHumanize = request.mode !== 'shorten' && request.mode !== 'expand' && request.mode !== ('grammar' as any);
       const isToolOperation = !!request.systemPrompt;
 
-      if (isParaphraseOrHumanize && !isToolOperation && request.text) {
+      if (!isLocalOrAri && isParaphraseOrHumanize && !isToolOperation && request.text) {
         // Step 1: Linguistic & Semantic Evaluation of Candidate 1
-        const eval1 = linguisticEvaluator.evaluate(request.text, selectedText);
-        const factGate1 = qualityGate.evaluateQuality(request.text, selectedText, request.mode);
+        const cand1 = this.evaluateCandidate(request.text, response, request.mode);
 
         diag?.log('CANDIDATE_1_EVALUATED', {
-          totalScore: eval1.totalScore,
-          passed: eval1.passed,
-          factualPassed: factGate1.passed,
-          factualScore: factGate1.score,
-          breakdown: eval1.breakdown,
-          issues: [...eval1.issues, ...factGate1.issues],
+          totalScore: cand1.lingEval.totalScore,
+          passed: cand1.lingEval.passed,
+          factualPassed: cand1.factEval.passed,
+          factualScore: cand1.factEval.score,
+          aiFingerprints: cand1.lingEval.metrics.aiFingerprintCount,
+          burstinessSD: cand1.lingEval.metrics.burstinessVariance,
+          breakdown: cand1.lingEval.breakdown,
+          issues: [...cand1.lingEval.issues, ...cand1.factEval.issues],
         });
 
-        // For local models running on CPU, skip multi-candidate exploration to keep latency fast & prevent 504 timeouts
-        const isHighConfidence = isLocalOrAri || (eval1.passed && factGate1.passed && eval1.totalScore >= 75 && eval1.breakdown.semanticScore >= 75);
+        const candidatePool: EvaluatedCandidate[] = [cand1];
 
-        // Step 2: Adaptive Best-of-N Candidate Generation
-        // If Candidate 1 is below threshold (semantic drift, low score, or factual gate failure)
-        if (!isHighConfidence) {
-          logger.info(`[AdaptivePipeline] Candidate 1 scored ${eval1.totalScore}/100 (Factual: ${factGate1.score}). Launching fast targeted candidate exploration...`);
-          
+        // Step 2A: Dedicated 2-Pass Adversarial De-Polishing for Cloud Humanize Mode
+        // Breaks LLM symmetry, uniform sentence length, and "AI-polished" ZeroGPT triggers
+        if (request.mode === 'humanize') {
           try {
-            // Generate Candidate 2 (higher diversity T=0.75) and Candidate 3 (precision T=0.45) in parallel
-            const reqCand2: AIRequest = {
-              ...providerRequest,
-              options: { ...request.options, temperature: 0.75 },
-            };
-            const reqCand3: AIRequest = {
-              ...providerRequest,
-              options: { ...request.options, temperature: 0.45 },
+            const dePolishReq: AIRequest = {
+              ...request,
+              systemPrompt: this.promptEngine.buildDePolishSystemPrompt(
+                request.mode,
+                request.customInstruction,
+                request.language
+              ),
+              text: this.promptEngine.buildDePolishUserPrompt(request.text, response.text),
+              options: {
+                ...request.options,
+                temperature: 0.94,
+                topP: 0.92,
+                frequencyPenalty: 0.45,
+                presencePenalty: 0.35,
+              },
             };
 
-            const [resp2, resp3] = await Promise.all([
-              provider.generate(reqCand2).catch((err) => {
-                logger.warn(`Candidate 2 generation failed: ${err}`);
+            const dePolishedResp = await provider.generate(dePolishReq).catch((err) => {
+              logger.warn(`[HumanizePass2] De-polish pass failed: ${err}`);
+              return null;
+            });
+
+            if (dePolishedResp && dePolishedResp.text && dePolishedResp.text.trim().length > 0) {
+              dePolishedResp.text = this.sanitizeGeneratedText(dePolishedResp.text, request.language);
+              const evaluatedPass2 = this.evaluateCandidate(request.text, dePolishedResp, request.mode);
+              candidatePool.push(evaluatedPass2);
+              logger.info(
+                `[HumanizePass2] Score: ${evaluatedPass2.combinedScore}/100 (AI-tells: ${evaluatedPass2.lingEval.metrics.aiFingerprintCount}, Burstiness SD: ${evaluatedPass2.lingEval.metrics.burstinessVariance.toFixed(1)}, Factual: ${evaluatedPass2.factEval.passed})`
+              );
+            }
+          } catch (pass2Err) {
+            logger.warn(`[HumanizePass2] Skipped due to error: ${pass2Err}`);
+          }
+        }
+
+        const currentBest = [...candidatePool].sort((a, b) => b.combinedScore - a.combinedScore)[0];
+        const hasZeroAITells = currentBest.lingEval.metrics.aiFingerprintCount === 0;
+        const isHighConfidence =
+          currentBest.lingEval.passed &&
+          currentBest.factEval.passed &&
+          currentBest.lingEval.totalScore >= 80 &&
+          currentBest.lingEval.breakdown.semanticScore >= 75 &&
+          hasZeroAITells;
+
+        // Step 2B: Adaptive Best-of-N Candidate Exploration if current best still shows drift or AI tells
+        if (!isHighConfidence) {
+          logger.info(
+            `[AdaptivePipeline] Best candidate scored ${currentBest.combinedScore}/100 (Factual: ${currentBest.factEval.score}, AI-tells: ${currentBest.lingEval.metrics.aiFingerprintCount}). Launching targeted recovery...`
+          );
+
+          try {
+            const reqCandDiversity: AIRequest = {
+              ...providerRequest,
+              options: {
+                ...request.options,
+                temperature: request.mode === 'humanize' ? 0.95 : 0.82,
+                topP: 0.92,
+                frequencyPenalty: 0.42,
+                presencePenalty: 0.30,
+              },
+            };
+            const reqCandDePolish: AIRequest = {
+              ...request,
+              systemPrompt: this.promptEngine.buildDePolishSystemPrompt(
+                request.mode,
+                request.customInstruction,
+                request.language
+              ),
+              text: this.promptEngine.buildDePolishUserPrompt(request.text, currentBest.text),
+              options: {
+                ...request.options,
+                temperature: 0.88,
+                topP: 0.92,
+                frequencyPenalty: 0.40,
+                presencePenalty: 0.28,
+              },
+            };
+
+            const [respDiv, respDePol] = await Promise.all([
+              provider.generate(reqCandDiversity).catch((err) => {
+                logger.warn(`Diversity candidate failed: ${err}`);
                 return null;
               }),
-              provider.generate(reqCand3).catch((err) => {
-                logger.warn(`Candidate 3 generation failed: ${err}`);
+              provider.generate(reqCandDePolish).catch((err) => {
+                logger.warn(`Adaptive de-polish candidate failed: ${err}`);
                 return null;
               }),
             ]);
 
-            // Pool all valid candidates
-            const candidatePool: Array<{ response: AIResponse; text: string; lingEval: LinguisticEvaluationResult; factPassed: boolean; factScore: number; combinedScore: number }> = [
-              {
-                response,
-                text: response.text,
-                lingEval: eval1,
-                factPassed: factGate1.passed,
-                factScore: factGate1.score,
-                combinedScore: factGate1.passed ? eval1.totalScore : Math.max(0, eval1.totalScore - 30),
-              },
-            ];
-
-            if (resp2 && resp2.text && resp2.text.trim().length > 0) {
-              const ling2 = linguisticEvaluator.evaluate(request.text, resp2.text);
-              const fact2 = qualityGate.evaluateQuality(request.text, resp2.text, request.mode);
-              candidatePool.push({
-                response: resp2,
-                text: resp2.text,
-                lingEval: ling2,
-                factPassed: fact2.passed,
-                factScore: fact2.score,
-                combinedScore: fact2.passed ? ling2.totalScore : Math.max(0, ling2.totalScore - 30),
-              });
+            for (const candResp of [respDiv, respDePol]) {
+              if (candResp && candResp.text && candResp.text.trim().length > 0) {
+                candResp.text = this.sanitizeGeneratedText(candResp.text, request.language);
+                candidatePool.push(this.evaluateCandidate(request.text, candResp, request.mode));
+              }
             }
-
-            if (resp3 && resp3.text && resp3.text.trim().length > 0) {
-              const ling3 = linguisticEvaluator.evaluate(request.text, resp3.text);
-              const fact3 = qualityGate.evaluateQuality(request.text, resp3.text, request.mode);
-              candidatePool.push({
-                response: resp3,
-                text: resp3.text,
-                lingEval: ling3,
-                factPassed: fact3.passed,
-                factScore: fact3.score,
-                combinedScore: fact3.passed ? ling3.totalScore : Math.max(0, ling3.totalScore - 30),
-              });
-            }
-
-            // Select highest scoring candidate that satisfies factual safety
-            candidatePool.sort((a, b) => b.combinedScore - a.combinedScore);
-            const winner = candidatePool[0];
-
-            logger.info(`[AdaptivePipeline] Selected winning candidate (Score: ${winner.combinedScore}/100, Factual: ${winner.factPassed ? 'PASSED' : 'RETRY'}) out of ${candidatePool.length} candidates`);
-            selectedText = winner.text;
-            finalResponse = winner.response;
-
-            diag?.log('WINNING_CANDIDATE_SELECTED', {
-              poolSize: candidatePool.length,
-              winningScore: winner.combinedScore,
-              breakdown: winner.lingEval.breakdown,
-            });
           } catch (adaptiveErr) {
-            logger.warn(`[AdaptivePipeline] Multi-candidate generation encountered error, falling back to Candidate 1: ${adaptiveErr}`);
+            logger.warn(`[AdaptivePipeline] Multi-candidate generation encountered error: ${adaptiveErr}`);
+          }
+        }
+
+        // Select highest scoring candidate across pool
+        candidatePool.sort((a, b) => b.combinedScore - a.combinedScore);
+        const winner = candidatePool[0];
+
+        logger.info(
+          `[AdaptivePipeline] Selected winning candidate (Score: ${winner.combinedScore}/100, Factual: ${winner.factEval.passed ? 'PASSED' : 'RETRY'}, AI-tells: ${winner.lingEval.metrics.aiFingerprintCount}, Burstiness SD: ${winner.lingEval.metrics.burstinessVariance.toFixed(1)}) out of ${candidatePool.length} candidates`
+        );
+        selectedText = winner.text;
+        finalResponse = winner.response;
+
+        diag?.log('WINNING_CANDIDATE_SELECTED', {
+          poolSize: candidatePool.length,
+          winningScore: winner.combinedScore,
+          aiFingerprints: winner.lingEval.metrics.aiFingerprintCount,
+          burstinessSD: winner.lingEval.metrics.burstinessVariance,
+          breakdown: winner.lingEval.breakdown,
+        });
+      }
+
+      // Step 3A: Deterministic Anti-AI Post-Processor (strictly cloud paraphrase/humanize; preserves facts)
+      let postSanitizedText = selectedText;
+      if (!isLocalOrAri && isParaphraseOrHumanize && !isToolOperation && request.text) {
+        const postProcessed = postProcessHumanizeText(postSanitizedText, {
+          mode: request.mode,
+          customInstruction: request.customInstruction,
+        });
+        if (postProcessed.modified) {
+          const revalFact = qualityGate.evaluateQuality(request.text, postProcessed.text, request.mode);
+          const revalLing = linguisticEvaluator.evaluate(request.text, postProcessed.text, 82, request.mode);
+          if (revalFact.passed && revalLing.breakdown.semanticScore >= 70) {
+            logger.info(`[HumanizerPostProcessor] Applied ${postProcessed.replacementsApplied} anti-AI cleanup(s).`);
+            postSanitizedText = postProcessed.text;
           }
         }
       }
 
-      // Step 3: Deterministic N-Gram Sanitizer & Patchwriting Decoupler (for paraphrase/humanize only)
-      let postSanitizedText = selectedText;
+      // Step 3B: Deterministic N-Gram Sanitizer & Patchwriting Decoupler (for paraphrase/humanize only)
       if (request.plagiarismGuard !== false && request.text && !isToolOperation && isParaphraseOrHumanize) {
-        const sanitization = sanitizeNGrams(request.text, selectedText);
+        const sanitization = sanitizeNGrams(request.text, postSanitizedText);
         if (sanitization.modified) {
           logger.info(`[NGramSanitizer] Decoupled ${sanitization.sanitizedCount} matching phrase sequence(s). Performing post-sanitization re-validation...`);
           
           // Strict Invariant: Always re-validate post-sanitized text against QualityGate & Semantic Evaluator
           const revalFact = qualityGate.evaluateQuality(request.text, sanitization.text, request.mode);
-          const revalLing = linguisticEvaluator.evaluate(request.text, sanitization.text);
+          const revalLing = linguisticEvaluator.evaluate(request.text, sanitization.text, 82, request.mode);
 
           if (revalFact.passed && revalLing.breakdown.semanticScore >= 70) {
             logger.info(`[NGramSanitizer] Post-sanitization re-validation PASSED (Factual: ${revalFact.score}, Semantic: ${revalLing.breakdown.semanticScore}). Accepting sanitization.`);
             postSanitizedText = sanitization.text;
           } else {
             logger.warn(`[NGramSanitizer] Post-sanitization re-validation REJECTED (Factual passed: ${revalFact.passed}, Semantic score: ${revalLing.breakdown.semanticScore}). Reverting to clean candidate to protect text integrity.`);
-            postSanitizedText = selectedText;
           }
         }
       }
 
-      // Step 4: Sanitize foreign token leaks, control tags, and synthetic artifacts
-      if (!isToolOperation && (!request.language || request.language === 'en' || request.language === 'auto')) {
-        postSanitizedText = postSanitizedText
-          .replace(/<Task[^>]*>.*?$/gis, '')
-          .replace(/<\/?(?:unk|none|response|im_end|endoftext)>.*?$/gis, '')
-          .replace(/[\u0E00-\u0E7F]+/g, '')
-          .replace(/(?:à¸[^\s]+|à¹[^\s]+)+/g, '')
-          .replace(/[^\x00-\x7F\u00C0-\u024F\u1E00-\u1EFF\u2010-\u2027\u2030-\u205E\u20A0-\u20CF\u2100-\u214F\s]+$/g, '')
-          .trim();
+      // Step 4: Final artifact & foreign glyph cleanup
+      if (!isToolOperation) {
+        postSanitizedText = this.sanitizeGeneratedText(postSanitizedText, request.language);
       }
 
       diag?.log('RESPONSE_VALIDATED', {
@@ -297,9 +406,50 @@ export class AIOrchestrator {
       );
     }
 
-    // Build authoritative system prompt and clean user prompt
-    const systemPrompt = request.systemPrompt || this.promptEngine.buildSystemPrompt(request);
-    const userPrompt = request.systemPrompt ? request.text : this.promptEngine.buildUserPrompt(request);
+    const isLocalOrAri = this.isLocalOrAriProvider(provider, request.modelId);
+    const shouldUseVerifiedPipeline =
+      !isLocalOrAri &&
+      !request.systemPrompt &&
+      request.mode !== 'shorten' &&
+      request.mode !== 'expand' &&
+      request.mode !== ('grammar' as any) &&
+      (request.mode === 'humanize' || request.plagiarismGuard !== false);
+
+    // For cloud paraphrase/humanize requests, run the full 2-pass anti-AI + QualityGate + N-gram pipeline
+    // instead of leaking raw unverified tokens straight to the client.
+    if (shouldUseVerifiedPipeline) {
+      const startTime = Date.now();
+      try {
+        yield responseNormalizer.createStartChunk();
+        const verified = await this.generate(request, requestId);
+
+        const signal = (request.options as any)?.signal as AbortSignal | undefined;
+        const wordChunks = verified.text.match(/\S+\s*/g) || [verified.text];
+        for (let i = 0; i < wordChunks.length; i += 3) {
+          if (signal?.aborted) {
+            break;
+          }
+          yield {
+            type: 'token',
+            content: wordChunks.slice(i, i + 3).join(''),
+          };
+        }
+
+        const latency = Date.now() - startTime;
+        yield responseNormalizer.createCompleteChunk(verified.usage, latency);
+        logger.info(`Verified cloud stream completed in ${latency}ms`);
+        return;
+      } catch (error) {
+        logger.error(`Verified cloud stream failed: ${error}`);
+        const errorMessage = error instanceof Error ? error.message : 'Streaming failed';
+        yield responseNormalizer.createErrorChunk(errorMessage);
+        throw error;
+      }
+    }
+
+    // Direct streaming path preserved for local/Ari models (prevents CPU timeout & preserves token speed)
+    const systemPrompt = request.systemPrompt || (isLocalOrAri ? this.promptEngine.buildAriSystemPrompt() : this.promptEngine.buildSystemPrompt(request));
+    const userPrompt = request.systemPrompt ? request.text : (isLocalOrAri ? this.promptEngine.buildAriUserPrompt(request) : this.promptEngine.buildUserPrompt(request));
 
     logger.info(`Streaming with provider: ${provider.name}, model: ${request.modelId}`);
 

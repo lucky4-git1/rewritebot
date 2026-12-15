@@ -1,4 +1,5 @@
 import { logger } from '../config/logger';
+import { detectAIFingerprints } from './HumanizerPostProcessor';
 
 export interface EvaluatorScoreBreakdown {
   semanticScore: number;       // 0 - 100: Directional and factual meaning preservation
@@ -18,6 +19,7 @@ export interface LinguisticEvaluationResult {
     burstinessVariance: number;
     repetitionRatio: number;
     transformationRatio: number;
+    aiFingerprintCount: number;
   };
 }
 
@@ -63,22 +65,6 @@ const NEGATION_PATTERNS = [
   /\bfailed\s+to\b/i,
   /\bunable\s+to\b/i,
   /\blacks?\b/i,
-];
-
-// Robotic AI clichés that penalize naturalness
-const ROBOTIC_CLICHE_PATTERNS: RegExp[] = [
-  /\bfurthermore\b/i,
-  /\bmoreover\b/i,
-  /\badditionally\b/i,
-  /\bit\s+is\s+crucial\s+to\s+note\b/i,
-  /\bit\s+is\s+worth\s+noting\b/i,
-  /\bplays\s+a\s+(?:pivotal|crucial)\s+role\b/i,
-  /\bserves\s+as\s+a\s+testament\b/i,
-  /\bdelve\s+into\b/i,
-  /\ba\s+beacon\s+of\b/i,
-  /\bin\s+conclusion\b/i,
-  /\bto\s+summarize\b/i,
-  /\btapestry\s+of\b/i,
 ];
 
 /**
@@ -200,19 +186,28 @@ export class LinguisticEvaluator {
   }
 
   /**
-   * Evaluate fluency, burstiness, and natural cadence
+   * Evaluate fluency, burstiness, and natural human cadence (AI-detector aware)
    */
-  evaluateFluency(candidate: string): { score: number; issues: string[]; burstinessVariance: number; repetitionRatio: number } {
+  evaluateFluency(
+    candidate: string,
+    mode: string = 'standard'
+  ): {
+    score: number;
+    issues: string[];
+    burstinessVariance: number;
+    repetitionRatio: number;
+    aiFingerprintCount: number;
+  } {
     const issues: string[] = [];
     let score = 100;
 
-    // 1. Robotic Cliché Penalty
-    for (const pat of ROBOTIC_CLICHE_PATTERNS) {
-      const match = candidate.match(pat);
-      if (match) {
-        issues.push(`Robotic cliché detected: "${match[0]}"`);
-        score -= 15;
-      }
+    // 1. Lexical & Structural AI Fingerprint Penalty (ZeroGPT / GPTZero / Originality triggers)
+    const fingerprints = detectAIFingerprints(candidate);
+    if (fingerprints.matches.length > 0) {
+      const sampleLabels = Array.from(new Set(fingerprints.matches.map((m) => m.pattern))).slice(0, 4);
+      issues.push(`AI detector triggers detected: ${sampleLabels.join(', ')}`);
+      const multiplier = mode === 'humanize' ? 1.2 : 1.0;
+      score -= Math.min(55, Math.round(fingerprints.totalPenalty * multiplier));
     }
 
     // 2. Repetition & Repetitive N-Gram Stutter
@@ -234,7 +229,7 @@ export class LinguisticEvaluator {
 
     // 3. Sentence Length Burstiness Variance (Human vs Robotic AI Pacing)
     const sentences = splitSentences(candidate);
-    const sentenceLengths = sentences.map(s => tokenizeWords(s).length).filter(len => len > 0);
+    const sentenceLengths = sentences.map((s) => tokenizeWords(s).length).filter((len) => len > 0);
     let burstinessVariance = 0;
 
     if (sentenceLengths.length > 1) {
@@ -242,11 +237,15 @@ export class LinguisticEvaluator {
       const variance = sentenceLengths.reduce((sum, len) => sum + Math.pow(len - mean, 2), 0) / sentenceLengths.length;
       burstinessVariance = Math.sqrt(variance);
 
-      // Natural human writing has standard deviation >= 3.5 words across sentences
-      // Highly robotic/monotonous text has SD < 1.5 where every sentence is uniform length
-      if (burstinessVariance < 1.2 && sentenceLengths.length >= 3) {
-        issues.push(`Monotonous robotic sentence pacing (burstiness SD: ${burstinessVariance.toFixed(1)})`);
-        score -= 10;
+      // Human writing exhibits higher SD (>= 4.5); uniform sentence pacing trips AI detectors
+      const minExpectedSD = mode === 'humanize' ? 4.5 : 2.5;
+      if (sentenceLengths.length >= 3 && burstinessVariance < minExpectedSD) {
+        const deficit = minExpectedSD - burstinessVariance;
+        const penalty = mode === 'humanize' ? Math.min(25, Math.round(deficit * 6)) : Math.min(15, Math.round(deficit * 5));
+        if (penalty > 0) {
+          issues.push(`Uniform AI-like sentence pacing (burstiness SD: ${burstinessVariance.toFixed(1)}, target >= ${minExpectedSD})`);
+          score -= penalty;
+        }
       }
     }
 
@@ -255,6 +254,7 @@ export class LinguisticEvaluator {
       issues,
       burstinessVariance,
       repetitionRatio,
+      aiFingerprintCount: fingerprints.matches.length,
     };
   }
 
@@ -338,9 +338,9 @@ export class LinguisticEvaluator {
   /**
    * Full composite linguistic evaluation across all four weighted vectors
    */
-  evaluate(original: string, candidate: string, passThreshold: number = 82): LinguisticEvaluationResult {
+  evaluate(original: string, candidate: string, passThreshold: number = 82, mode: string = 'standard'): LinguisticEvaluationResult {
     const sem = this.evaluateSemanticPreservation(original, candidate);
-    const flu = this.evaluateFluency(candidate);
+    const flu = this.evaluateFluency(candidate, mode);
     const tra = this.evaluateTransformation(original, candidate);
     const rea = this.evaluateReadability(candidate);
 
@@ -378,6 +378,7 @@ export class LinguisticEvaluator {
         burstinessVariance: flu.burstinessVariance,
         repetitionRatio: flu.repetitionRatio,
         transformationRatio: tra.transformationRatio,
+        aiFingerprintCount: flu.aiFingerprintCount,
       },
     };
   }

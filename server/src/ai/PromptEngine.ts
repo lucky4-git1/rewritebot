@@ -17,10 +17,12 @@ const PROMPT_TEMPLATES: Record<ParaphraseMode, string> = {
 - Keep the vocabulary clear, natural, and idiomatic without unnecessary complexity.
 - Preserve factual meaning, numbers, and paragraph structure.`,
 
-  humanize: `Rewrite the text to sound naturally and individually authored:
-- Vary sentence length and pacing with dynamic, organic rhythm.
-- Use natural conversational phrasing and organic transitions rather than rigid, formulaic connectors.
-- Maintain the author's original meaning, facts, and paragraph boundaries without adding speculative commentary.`,
+  humanize: `Rewrite the text so it reads like a real person drafted it directly—natural, uneven, and completely free of AI polish:
+- Break uniform rhythm aggressively: pair short, direct sentences (4-10 words) with longer multi-clause sentences (20-30 words). Never let 3+ sentences in a row have the same length or start with the same opening word.
+- Avoid all formulaic AI transitions and buzzwords ("moreover", "furthermore", "additionally", "consequently", "notably", "crucial", "pivotal", "delve", "tapestry", "landscape", "underscore", "foster", "leverage", "utilize", "comprehensive", "seamless", "multifaceted", "testament").
+- Never use em-dashes (—), "not only ... but also" constructions, or trailing participial clauses (", thereby ...", ", ensuring ...", ", highlighting ...").
+- Use everyday active verbs instead of heavy noun phrases (e.g. "helps teams move faster" instead of "facilitates enhanced operational velocity"), and use natural contractions unless the tone directive is academic or formal.
+- Preserve every original fact, number, date, citation, and paragraph boundary without adding commentary.`,
 
   formal: `Rewrite the text in an authoritative, polished professional style:
 - Use sophisticated grammatical structure, clear clause relationships, and precise professional terminology.
@@ -97,10 +99,11 @@ export class PromptEngine {
     parts.push('');
 
     // Rule 2: Natural Style & Phrasing Standards
-    parts.push('STYLE & FLUENCY STANDARDS:');
-    parts.push('1. NATURAL IDIOMATIC USAGE: Always use natural English collocations and prepositions (e.g. "capital of the province", "south of Cairo", "professor of public health"). Never generate awkward, bureaucratic phrasing like "capital within", "commencement within", or "pertaining to".');
-    parts.push('2. ORGANIC TRANSITIONS: Let ideas connect naturally through the logic of the sentences rather than relying on repetitive formulaic transitional crutches.');
-    parts.push('3. VARIED CADENCE: Alternate naturally between shorter, direct statements and longer, multi-clause sentences.');
+    parts.push('STYLE & ANTI-AI FINGERPRINT STANDARDS:');
+    parts.push('1. NATURAL IDIOMATIC USAGE: Always use natural English collocations and prepositions (e.g. "capital of the province", "south of Cairo", "professor of public health"). Never generate awkward phrasing like "capital within", "commencement within", or "pertaining to".');
+    parts.push('2. BANNED AI CLICHES & CONNECTORS: Do NOT use formulaic LLM tell-words or filler phrases: "moreover", "furthermore", "additionally", "consequently", "notably", "crucial", "pivotal", "vital", "paramount", "delve", "tapestry", "landscape", "underscore", "foster", "leverage", "utilize", "comprehensive", "multifaceted", "seamless", "robust", "myriad", "testament", "it is worth noting", or "in essence".');
+    parts.push('3. BANNED SYNTACTIC TELLS: Avoid em-dashes (—), "not only ... but also" pairings, and trailing participial tails (", thereby improving...", ", ensuring that...", ", highlighting..."). Finish clauses cleanly or split them into separate sentences.');
+    parts.push('4. HIGH BURSTINESS CADENCE: Vary sentence length widely (mix blunt 5-9 word sentences with longer 18-28 word ones) and never start two consecutive sentences with the exact same opening word or pattern.');
     parts.push('');
 
     // Calculate dynamic word count metrics
@@ -161,7 +164,61 @@ export class PromptEngine {
       parts.push('');
     }
 
+    // Rule 8: Concrete Few-Shot Cadence Calibration for Humanize Mode
+    if (mode === 'humanize') {
+      parts.push('HUMAN CADENCE EXAMPLES (MATCH THIS UNEVEN, NON-ROBOTIC VOICE):');
+      parts.push('Example 1 (AI-polished input -> Human output):');
+      parts.push('Input: "Furthermore, automated tools significantly streamline data processing, thereby enabling organizations to leverage actionable insights seamlessly."');
+      parts.push("Output: \"Automation speeds up the grunt work. Teams don't have to spend hours sorting raw spreadsheets anymore, so they can put those numbers to work right away.\"");
+      parts.push('');
+      parts.push('Example 2 (Balanced AI prose -> Human output):');
+      parts.push('Input: "While remote work fosters greater autonomy for employees, it is crucial to note that it can also present challenges regarding team cohesion."');
+      parts.push('Output: "Working from home gives people real freedom over their schedules, though keeping a team tightly connected gets harder when everyone sits in different rooms."');
+      parts.push('');
+    }
+
     return parts.join('\n');
+  }
+
+  /**
+   * Build Pass-2 Adversarial De-Polishing Prompt (breaks leftover "AI-polished" uniformity)
+   */
+  buildDePolishSystemPrompt(mode: string, customInstruction?: string, language?: string): string {
+    const isAcademicOrFormal =
+      mode === 'academic' ||
+      mode === 'formal' ||
+      (customInstruction || '').toLowerCase().includes('academic') ||
+      (customInstruction || '').toLowerCase().includes('formal');
+
+    const lines: string[] = [
+      'You are an experienced human editor stripping the stiff "AI-polished" uniformity out of a draft while keeping every fact 100% accurate.',
+      '',
+      'YOUR SPECIFIC EDITING GOALS:',
+      '1. BREAK RHYTHM UNIFORMITY: If three sentences in a row have similar lengths, split one into a blunt 4-8 word sentence and combine or reshape another into a looser 20-26 word sentence.',
+      '2. KILL FORMAL AI GLOSS: Replace abstract noun phrases and textbook phrasing ("implementation of", "significant improvement", "serves to") with concrete everyday verbs.',
+      '3. ZERO AI FINGERPRINTS: Eliminate any occurrence of "moreover", "furthermore", "additionally", "consequently", "notably", "crucial", "pivotal", "delve", "landscape", "underscore", "foster", "leverage", "utilize", "comprehensive", "seamless", "multifaceted", em-dashes (—), "not only ... but also", and trailing ", thereby / , ensuring / , highlighting" clauses.',
+      isAcademicOrFormal
+        ? '4. REGISTER: Keep formal/scholarly register (no slang or contractions), but still sound like a real researcher writing plainly rather than a template.'
+        : '4. NATURAL VOICE: Use plain contractions (don\'t, can\'t, it\'s, won\'t) where natural, vary sentence starters, and write directly.',
+      '5. STRICT FACT & STRUCTURE LOCK: Keep all numbers, percentages, dates, citations, proper nouns, directional meanings, and exact paragraph breaks (\\n\\n). Do NOT shorten or expand length by more than 10%.',
+      '6. OUTPUT ONLY the edited text—no notes, quotes, or preambles.',
+    ];
+
+    if (language && language !== 'auto') {
+      lines.push(`7. LANGUAGE: Keep the output strictly in ${this.getLanguageName(language)}.`);
+    }
+
+    return lines.join('\n');
+  }
+
+  buildDePolishUserPrompt(originalText: string, draftText: string): string {
+    return `Rewrite the DRAFT below so it sounds authentically written by a real human (zero AI-detector polish), while preserving 100% of the facts and paragraph layout from the ORIGINAL SOURCE.
+
+ORIGINAL SOURCE (for strict fact/number/meaning verification):
+${originalText}
+
+DRAFT TO DE-POLISH:
+${draftText}`;
   }
 
   /**

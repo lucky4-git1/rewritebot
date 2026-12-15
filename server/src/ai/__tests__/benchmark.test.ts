@@ -1,6 +1,7 @@
 import assert from 'assert';
 import { linguisticEvaluator, DEFAULT_EVALUATOR_WEIGHTS } from '../LinguisticEvaluator';
 import { qualityGate } from '../QualityGate';
+import { detectAIFingerprints, postProcessHumanizeText } from '../HumanizerPostProcessor';
 
 console.log('--- RUNNING LINGUISTIC & SEMANTIC EVALUATOR BENCHMARK ---');
 
@@ -59,6 +60,32 @@ console.log('Test 6 QualityGate Passed:', factEval.passed, 'Score:', factEval.sc
 assert(factEval.passed === true, 'QualityGate should pass for factual text');
 console.log('✓ Test 6 Passed: Factual numbers preserved.');
 
+// Test 7: HumanizerPostProcessor & Structural AI Fingerprint Detection
+console.log('\nTesting Test 7: Anti-AI fingerprint detection & deterministic de-polishing...');
+const aiPolishedSample = 'Furthermore, modern automation tools utilize advanced models — often in complex ways — to optimize workflows, thereby improving productivity. Moreover, it is crucial to note that teams do not need manual sorting anymore. Additionally, this system is not only fast but also reliable.';
+const fpBefore = detectAIFingerprints(aiPolishedSample);
+console.log('Fingerprints before post-processing:', fpBefore.matches.map(m => m.pattern));
+assert(fpBefore.matches.length >= 6, 'Should detect lexical and structural AI tells');
+
+const cleanedHumanize = postProcessHumanizeText(aiPolishedSample, { mode: 'humanize' });
+console.log('Post-processed (humanize):', cleanedHumanize.text);
+assert(cleanedHumanize.modified === true, 'Should clean up AI connectors, em-dashes, and contractions');
+assert(!cleanedHumanize.text.includes('—'), 'Em-dashes should be removed');
+assert(!/\bFurthermore\b/i.test(cleanedHumanize.text), 'Furthermore should be stripped/replaced');
+assert(!/\butilize\b/i.test(cleanedHumanize.text), 'utilize should become use');
+assert(/\bdon't\b/i.test(cleanedHumanize.text), 'Humanize mode should contract do not -> don\'t');
+
+const cleanedAcademic = postProcessHumanizeText('Teams do not need manual sorting.', { mode: 'academic' });
+assert(!/\bdon't\b/i.test(cleanedAcademic.text), 'Academic mode must NOT inject contractions');
+
+const uniformHumanizeEval = linguisticEvaluator.evaluateFluency(
+  'Students finished their exams quickly. Teachers graded every paper carefully. Parents praised the steady progress.',
+  'humanize'
+);
+console.log('Uniform rhythm burstiness SD:', uniformHumanizeEval.burstinessVariance.toFixed(2), 'Issues:', uniformHumanizeEval.issues);
+assert(uniformHumanizeEval.issues.some(i => i.includes('sentence pacing')), 'Humanize mode should flag flat uniform sentence lengths');
+console.log('✓ Test 7 Passed: Anti-AI fingerprint detection & post-processing verified.');
+
 console.log('\n======================================================');
-console.log('ALL 6 LINGUISTIC & SEMANTIC BENCHMARK TESTS PASSED!');
+console.log('ALL 7 LINGUISTIC & ANTI-AI BENCHMARK TESTS PASSED!');
 console.log('======================================================');

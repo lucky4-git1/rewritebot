@@ -230,10 +230,6 @@ export function Landing() {
               a: 'Yes. The Freeze Words feature allows you to specify exact terms, trademarks, medical formulas, or statutory citations that are guaranteed to remain untouched verbatim across all models.',
             },
             {
-              q: 'What is the PDF Originality & AI Compliance audit report?',
-              a: 'When you finalize a document, RewriteBot generates an official client-side compliance certificate complete with cryptographic audit IDs, citation breakdown, and the RewriteBot verification seal for academic defenses or publishing submission.',
-            },
-            {
               q: 'Is my text private and protected from model training?',
               a: 'Yes. When using API keys (Anthropic, OpenAI, Groq), official enterprise endpoints with zero-retention policies are invoked. When running local Ollama, your text never leaves your workstation at all.',
             },
