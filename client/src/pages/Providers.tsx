@@ -144,7 +144,7 @@ export function Providers() {
       nvidia: 'meta/llama-3.2-11b-vision-instruct',
       ollama: 'llama3.2',
       anthropic: 'claude-3-haiku-20240307',
-      cloudflare: '@cf/qwen/qwen3-30b-a3b-fp8',
+      cloudflare: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
     };
 
     setFormData({
@@ -811,10 +811,10 @@ export function Providers() {
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
                         {[
-                          { id: '@cf/qwen/qwen3-30b-a3b-fp8', label: 'Qwen3 30B MoE (Recommended)' },
-                          { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', label: 'Llama 3.3 70B' },
-                          { id: '@cf/meta/llama-3.1-8b-instruct-fp8-fast', label: 'Llama 3.1 8B' },
-                          { id: '@cf/meta/llama-3.2-3b-instruct', label: 'Llama 3.2 3B' },
+                          { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', label: 'Llama 3.3 70B Fast (Recommended)' },
+                          { id: '@cf/qwen/qwen3.8-27b', label: 'Qwen 3.8 27B' },
+                          { id: '@cf/google/gemma-4-26b-a4b-it', label: 'Gemma 4 26B A4B' },
+                          { id: '@cf/meta/llama-3.1-8b-instruct-fast', label: 'Llama 3.1 8B Fast' },
                         ].map((m) => (
                           <button
                             key={m.id}

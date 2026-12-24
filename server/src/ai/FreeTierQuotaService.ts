@@ -1,6 +1,6 @@
 import { Provider } from '@prisma/client';
 import { prisma } from '../database/prisma';
-import { config } from '../config';
+import { config, resolveCloudflareModelId } from '../config';
 import { getRedisClient } from '../config/redis';
 import { logger } from '../config/logger';
 import { RateLimitError, ValidationError } from '../utils/errors';
@@ -14,7 +14,7 @@ export interface FreeTierQuotaStatus {
   model: string;
 }
 
-const BUILT_IN_FREE_PROVIDER_NAME = 'RewriteBot Free (Qwen3 30B)';
+const BUILT_IN_FREE_PROVIDER_NAME = 'RewriteBot Free (Llama 3.3 70B)';
 
 /**
  * Manages the built-in zero-setup Cloudflare Workers AI free tier
@@ -74,7 +74,7 @@ export class FreeTierQuotaService {
         limit,
         remaining: enabled ? limit : 0,
         resetAt,
-        model: config.cloudflare.defaultModel,
+        model: resolveCloudflareModelId(config.cloudflare.defaultModel),
       };
     }
 
@@ -89,7 +89,7 @@ export class FreeTierQuotaService {
         limit,
         remaining: Math.max(0, limit - used),
         resetAt,
-        model: config.cloudflare.defaultModel,
+        model: resolveCloudflareModelId(config.cloudflare.defaultModel),
       };
     } catch (error) {
       logger.warn('Failed to fetch free tier quota from Redis (failing open):', error);
@@ -99,7 +99,7 @@ export class FreeTierQuotaService {
         limit,
         remaining: limit,
         resetAt,
-        model: config.cloudflare.defaultModel,
+        model: resolveCloudflareModelId(config.cloudflare.defaultModel),
       };
     }
   }
@@ -153,19 +153,47 @@ export class FreeTierQuotaService {
   }
 
   /**
-   * Auto-provision a managed free provider for users who have 0 providers configured.
+   * Auto-provision a managed free provider for users who have 0 providers configured,
+   * and transparently migrate any existing managed provider stuck on deprecated Cloudflare model IDs.
    */
   async ensureFreeTierProviderForUser(userId: string): Promise<Provider | null> {
     if (!config.cloudflare.isConfigured) {
       return null;
     }
 
-    const count = await prisma.provider.count({ where: { userId } });
-    if (count > 0) {
+    const existing = await prisma.provider.findMany({
+      where: { userId },
+      include: { credentials: { select: { id: true } } },
+    });
+
+    if (existing.length > 0) {
+      for (const p of existing) {
+        if (this.isManagedFreeRecord(p, Boolean(p.credentials?.id))) {
+          await this.migrateDeprecatedManagedProvider(p);
+        }
+      }
       return null;
     }
 
     return this.createManagedProvider(userId, true);
+  }
+
+  private async migrateDeprecatedManagedProvider(provider: Provider): Promise<Provider> {
+    const resolvedModel = resolveCloudflareModelId(provider.modelId);
+    if (resolvedModel === provider.modelId) {
+      return provider;
+    }
+
+    return prisma.provider.update({
+      where: { id: provider.id },
+      data: {
+        modelId: resolvedModel,
+        name:
+          provider.name === 'RewriteBot Free (Qwen3 30B)'
+            ? BUILT_IN_FREE_PROVIDER_NAME
+            : provider.name,
+      },
+    });
   }
 
   /**
@@ -186,17 +214,18 @@ export class FreeTierQuotaService {
     const existingManaged = existingProviders.find((p) => !p.credentials?.id);
 
     if (existingManaged) {
-      if (makeDefault && !existingManaged.isDefault) {
+      const migrated = await this.migrateDeprecatedManagedProvider(existingManaged);
+      if (makeDefault && !migrated.isDefault) {
         await prisma.provider.updateMany({
           where: { userId, isDefault: true },
           data: { isDefault: false },
         });
         return prisma.provider.update({
-          where: { id: existingManaged.id },
+          where: { id: migrated.id },
           data: { isDefault: true },
         });
       }
-      return existingManaged;
+      return migrated;
     }
 
     if (makeDefault) {
@@ -218,7 +247,7 @@ export class FreeTierQuotaService {
         protocol: 'openai',
         baseUrl: null,
         authenticationType: 'none',
-        modelId: config.cloudflare.defaultModel,
+        modelId: resolveCloudflareModelId(config.cloudflare.defaultModel),
         isDefault,
         connectionStatus: 'connected',
         options: {

@@ -56,9 +56,30 @@ const envSchema = z.object({
   // Built-in Free Tier (Cloudflare Workers AI)
   CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
   CLOUDFLARE_API_TOKEN: z.string().optional(),
-  CLOUDFLARE_DEFAULT_MODEL: z.string().default('@cf/qwen/qwen3-30b-a3b-fp8'),
+  CLOUDFLARE_DEFAULT_MODEL: z.string().default('@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
   FREE_TIER_DAILY_LIMIT: z.string().transform(Number).default('25'),
 });
+
+export const DEFAULT_CLOUDFLARE_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+
+const DEPRECATED_CLOUDFLARE_MODELS: Record<string, string> = {
+  '@cf/qwen/qwen3-30b-a3b-fp8': DEFAULT_CLOUDFLARE_MODEL,
+  '@cf/qwen/qwq-32b': '@cf/qwen/qwen3.8-27b',
+  '@cf/meta/llama-3.2-3b-instruct': '@cf/meta/llama-3.1-8b-instruct-fast',
+  '@cf/meta/llama-3.1-8b-instruct-fp8': '@cf/meta/llama-3.1-8b-instruct-fast',
+  '@cf/meta/llama-3.1-8b-instruct-fp8-fast': '@cf/meta/llama-3.1-8b-instruct-fast',
+};
+
+/**
+ * Resolve deprecated Cloudflare Workers AI model IDs (removed Nov 20, 2026) to active replacements.
+ */
+export function resolveCloudflareModelId(modelId?: string | null): string {
+  const trimmed = modelId?.trim();
+  if (!trimmed) {
+    return DEFAULT_CLOUDFLARE_MODEL;
+  }
+  return DEPRECATED_CLOUDFLARE_MODELS[trimmed] || trimmed;
+}
 
 // Parse and validate environment variables
 const parsed = envSchema.safeParse(process.env);
@@ -129,7 +150,7 @@ export const config = {
   cloudflare: {
     accountId: parsed.data.CLOUDFLARE_ACCOUNT_ID?.trim() || '',
     apiToken: parsed.data.CLOUDFLARE_API_TOKEN?.trim() || '',
-    defaultModel: parsed.data.CLOUDFLARE_DEFAULT_MODEL,
+    defaultModel: resolveCloudflareModelId(parsed.data.CLOUDFLARE_DEFAULT_MODEL),
     dailyUserLimit: parsed.data.FREE_TIER_DAILY_LIMIT,
     isConfigured: Boolean(
       parsed.data.CLOUDFLARE_ACCOUNT_ID?.trim() && parsed.data.CLOUDFLARE_API_TOKEN?.trim()
