@@ -189,12 +189,31 @@ export function Home() {
 
   const refreshFreeTier = async () => {
     try {
-      const ft = await apiClient.get<any>('/providers/free-tier');
+      const ft = await apiClient.get<any>('/providers/free-tier', {
+        params: { _t: Date.now() },
+      });
       setFreeTier(ft);
     } catch {
       // Optional endpoint - ignore safely
     }
   };
+
+  useEffect(() => {
+    const onFocus = () => {
+      refreshFreeTier();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        refreshFreeTier();
+      }
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   const loadProviders = async () => {
     try {
@@ -414,6 +433,9 @@ export function Home() {
 
     try {
       setSelectedTokenIndex(null);
+      if (provider.isManagedFree) {
+        setTimeout(() => refreshFreeTier(), 450);
+      }
       if (provider.options?.streamingEnabled !== false) {
         try {
           wasStreamedRef.current = true;
@@ -452,6 +474,7 @@ export function Home() {
             providerId: provider.id,
             modelId: provider.modelId,
             language,
+            autoGuard: true,
           });
           setPlagiarismReport(scanRes);
           setIsScanningPlagiarism(false);
@@ -487,6 +510,7 @@ export function Home() {
       console.error('Paraphrase failed:', err);
       const errorMessage = apiClient.handleError(err);
       showToast(errorMessage, 'error');
+      if (provider.isManagedFree) refreshFreeTier();
     }
   };
 
@@ -764,6 +788,7 @@ export function Home() {
 
     try {
       setIsCheckingGrammar(true);
+      if (provider.isManagedFree) setTimeout(() => refreshFreeTier(), 450);
       const res = await toolsService.checkGrammar({
         text: textToCheck,
         language: language === 'auto' ? 'en' : language,
@@ -830,6 +855,9 @@ export function Home() {
 
     try {
       setIsHumanizing(true);
+      if (provider.isManagedFree) {
+        setTimeout(() => refreshFreeTier(), 450);
+      }
       const res = await toolsService.humanize({
         text: textToHumanize,
         mode: humanizeMode,
@@ -853,6 +881,7 @@ export function Home() {
         providerId: provider.id,
         modelId: provider.modelId,
         language,
+        autoGuard: true,
       }).then((freshScan) => {
         setPlagiarismReport({
           ...freshScan,
@@ -885,6 +914,7 @@ export function Home() {
 
     try {
       setIsSummarizing(true);
+      if (provider.isManagedFree) setTimeout(() => refreshFreeTier(), 450);
       const res = await toolsService.summarize({
         text: textToSummarize,
         length: summaryLength,
@@ -921,6 +951,7 @@ export function Home() {
 
     try {
       setIsTranslating(true);
+      if (provider.isManagedFree) setTimeout(() => refreshFreeTier(), 450);
       const res = await toolsService.translate({
         text: textToTranslate,
         sourceLanguage: sourceLang,
@@ -959,6 +990,7 @@ export function Home() {
       setShowPlagiarism(true);
       setIsScanningPlagiarism(true);
       setSelectedMatchIndex(null);
+      if (provider.isManagedFree) setTimeout(() => refreshFreeTier(), 450);
 
       const res = await toolsService.checkPlagiarism({
         text: textToScan,
@@ -1086,6 +1118,7 @@ export function Home() {
         });
         const newSentence = res.text.trim();
         rewriteResults.push({ original: match.sentence, newSentence, idx, success: !!newSentence });
+        if (provider.isManagedFree) refreshFreeTier();
       } catch (e) {
         console.error('Failed to rewrite individual sentence in batch:', e);
         rewriteResults.push({ original: match.sentence, newSentence: match.sentence, idx, success: false });
@@ -1232,7 +1265,7 @@ export function Home() {
                   borderRadius: '999px',
                   border: '1px solid var(--rb-border)',
                   fontSize: '12px',
-                  maxWidth: '280px',
+                  maxWidth: '350px',
                 }}
               >
                 <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10b981', flexShrink: 0 }} />
@@ -1251,13 +1284,13 @@ export function Home() {
                     cursor: 'pointer',
                     outline: 'none',
                     fontSize: '12px',
-                    maxWidth: '140px',
+                    maxWidth: '225px',
                     textOverflow: 'ellipsis',
                   }}
                 >
                   {providers.map((p) => (
                     <option key={p.id} value={p.id} style={{ background: 'var(--rb-surface)', color: 'var(--rb-text)' }}>
-                      {p.isManagedFree ? 'Llama 3.3 70B' : p.name}
+                      {p.isManagedFree ? 'RewriteBot Free (Llama 3.3 70B)' : p.name}
                     </option>
                   ))}
                 </select>
@@ -1274,7 +1307,7 @@ export function Home() {
                       color: freeTier.remaining > 3 ? '#059669' : '#dc2626',
                     }}
                   >
-                    {freeTier.remaining}/{freeTier.limit} free
+                    {freeTier.remaining}/{freeTier.limit}
                   </span>
                 )}
                 <button
@@ -1572,7 +1605,7 @@ export function Home() {
                   >
                     {providers.map((p) => (
                       <option key={p.id} value={p.id} style={{ background: 'var(--rb-surface)', color: 'var(--rb-text)' }}>
-                        {p.isManagedFree ? 'Llama 3.3 70B' : `${p.name} (${p.modelId})`}
+                        {p.isManagedFree ? 'RewriteBot Free (Llama 3.3 70B)' : `${p.name} (${p.modelId})`}
                       </option>
                     ))}
                   </select>

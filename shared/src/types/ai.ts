@@ -47,6 +47,7 @@ export interface AIRequest {
   providerId: string;
   modelId: string;
   plagiarismGuard?: boolean;
+  skipFreeTierQuota?: boolean;
   systemPrompt?: string;
   options?: AIRequestOptions;
 }
@@ -230,6 +231,7 @@ export interface PlagiarismCheckRequest {
   providerId: string;
   modelId: string;
   language?: string;
+  autoGuard?: boolean;
 }
 
 export interface PlagiarismMatch {

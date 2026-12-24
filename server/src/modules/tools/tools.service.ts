@@ -50,6 +50,7 @@ interface PlagiarismInput {
   language?: string;
   providerId: string;
   modelId: string;
+  autoGuard?: boolean;
 }
 
 export class ToolsService {
@@ -399,6 +400,7 @@ export class ToolsService {
         providerId: input.providerId,
         modelId: input.modelId,
         language: input.language || 'auto',
+        autoGuard: input.autoGuard,
       });
 
       const latency = Date.now() - startTime;

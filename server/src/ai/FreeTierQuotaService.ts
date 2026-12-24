@@ -14,10 +14,10 @@ export interface FreeTierQuotaStatus {
   model: string;
 }
 
-const BUILT_IN_FREE_PROVIDER_NAME = 'Llama 3.3 70B';
+const BUILT_IN_FREE_PROVIDER_NAME = 'RewriteBot Free (Llama 3.3 70B)';
 const LEGACY_FREE_PROVIDER_NAMES = new Set([
   'RewriteBot Free (Qwen3 30B)',
-  'RewriteBot Free (Llama 3.3 70B)',
+  'Llama 3.3 70B',
 ]);
 
 interface StoredQuotaState {

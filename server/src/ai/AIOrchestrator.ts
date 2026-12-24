@@ -122,7 +122,7 @@ export class AIOrchestrator {
 
     // Enforce per-user daily quota once per user request if using built-in managed free tier
     const providerOpts = ((provider as any).options as Record<string, unknown> | undefined) || {};
-    if (provider.type === 'cloudflare' && providerOpts.managedFree === true) {
+    if (!request.skipFreeTierQuota && provider.type === 'cloudflare' && providerOpts.managedFree === true) {
       await freeTierQuotaService.consumeQuota(request.userId);
     }
     
@@ -798,6 +798,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
       frozenTerms: [],
       providerId: params.providerId,
       modelId: params.modelId,
+      skipFreeTierQuota: Boolean(params.autoGuard),
       options: {
         temperature: 0,
         maxTokens: 3000,

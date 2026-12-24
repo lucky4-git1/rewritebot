@@ -133,6 +133,7 @@ export const plagiarismCheckSchema = z.object({
   providerId: z.string().uuid(),
   modelId: z.string().min(1),
   language: z.string().default('auto'),
+  autoGuard: z.boolean().optional(),
 });
 
 // Document Schemas
