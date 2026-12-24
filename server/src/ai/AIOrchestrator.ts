@@ -503,6 +503,7 @@ export class AIOrchestrator {
    * Grammar check operation
    */
   async checkGrammar(params: {
+    userId?: string;
     text: string;
     language: string;
     providerId: string;
@@ -518,6 +519,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
 - Output language: ${langName || 'English'}.`;
 
     const request: AIRequest = {
+      userId: params.userId,
       text: params.text,
       systemPrompt,
       mode: 'standard',
@@ -539,6 +541,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
    * Humanize operation
    */
   async humanize(params: {
+    userId?: string;
     text: string;
     mode: string;
     language: string;
@@ -561,6 +564,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
     const toneInstruction = toneInstructions[params.mode] || toneInstructions.natural;
 
     const request: AIRequest = {
+      userId: params.userId,
       text: params.text,
       mode: 'humanize',
       language: params.language,
@@ -584,6 +588,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
    * Summarize operation
    */
   async summarize(params: {
+    userId?: string;
     text: string;
     length: string;
     format: string;
@@ -620,6 +625,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
 - Do NOT repeat the instructions.`;
 
     const request: AIRequest = {
+      userId: params.userId,
       text: params.text,
       systemPrompt,
       mode: 'shorten',
@@ -638,6 +644,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
    * Translate operation
    */
   async translate(params: {
+    userId?: string;
     text: string;
     sourceLanguage: string;
     targetLanguage: string;
@@ -656,6 +663,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
 - Do NOT include dividers like "---" or repeat the instructions.`;
 
     const request: AIRequest = {
+      userId: params.userId,
       text: params.text,
       systemPrompt,
       mode: 'standard',
@@ -674,6 +682,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
    * Generate citation
    */
   async generateCitation(params: {
+    userId?: string;
     source: any;
     style: string;
     providerId: string;
@@ -682,6 +691,7 @@ CRITICAL FORMATTING INSTRUCTIONS:
     const prompt = this.promptEngine.buildCitationPrompt(params.source, params.style);
 
     const request: AIRequest = {
+      userId: params.userId,
       text: prompt,
       systemPrompt: 'You are an academic bibliography and citation specialist. Return ONLY the requested formatted citation without explanations or surrounding conversational text.',
       mode: 'standard',
@@ -774,12 +784,13 @@ CRITICAL FORMATTING INSTRUCTIONS:
    * Check plagiarism and originality with live multi-source verification
    */
   async checkPlagiarism(
-    params: PlagiarismCheckRequest,
+    params: PlagiarismCheckRequest & { userId?: string },
     requestId?: string
   ): Promise<PlagiarismCheckResponse> {
     const prompt = this.promptEngine.buildPlagiarismPrompt(params.text, params.language);
 
     const request: AIRequest = {
+      userId: params.userId,
       text: prompt,
       mode: 'standard',
       language: params.language || 'auto',

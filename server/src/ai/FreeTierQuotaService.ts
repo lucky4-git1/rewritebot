@@ -14,7 +14,16 @@ export interface FreeTierQuotaStatus {
   model: string;
 }
 
-const BUILT_IN_FREE_PROVIDER_NAME = 'RewriteBot Free (Llama 3.3 70B)';
+const BUILT_IN_FREE_PROVIDER_NAME = 'Llama 3.3 70B';
+const LEGACY_FREE_PROVIDER_NAMES = new Set([
+  'RewriteBot Free (Qwen3 30B)',
+  'RewriteBot Free (Llama 3.3 70B)',
+]);
+
+interface StoredQuotaState {
+  dayKey?: string;
+  used?: number;
+}
 
 /**
  * Manages the built-in zero-setup Cloudflare Workers AI free tier
@@ -60,6 +69,123 @@ export class FreeTierQuotaService {
   }
 
   /**
+   * Check whether Redis is actively connected and ready for commands without queuing.
+   */
+  private isRedisReady(): boolean {
+    try {
+      const redis = getRedisClient();
+      return redis.status === 'ready';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Read per-day usage stored in Postgres provider.options when Redis is unavailable.
+   */
+  private async getPostgresQuotaUsed(userId: string, dayKey: string): Promise<number> {
+    const cloudflareProviders = await prisma.provider.findMany({
+      where: { userId, type: 'cloudflare' },
+      include: { credentials: { select: { id: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    const managed = cloudflareProviders.find((p) =>
+      this.isManagedFreeRecord(p, Boolean(p.credentials?.id))
+    );
+
+    if (managed) {
+      const opts = (managed.options as Record<string, unknown> | null) || {};
+      const quota = (opts.freeTierQuota as StoredQuotaState | undefined) || {};
+      if (quota.dayKey === dayKey) {
+        return Math.max(0, Number(quota.used) || 0);
+      }
+      return 0;
+    }
+
+    const startOfUtcDay = new Date(`${dayKey}T00:00:00.000Z`);
+    return prisma.historyEvent.count({
+      where: {
+        userId,
+        createdAt: { gte: startOfUtcDay },
+        provider: { type: 'cloudflare' },
+      },
+    });
+  }
+
+  /**
+   * Atomically enforce and increment per-day usage in Postgres provider.options.
+   */
+  private async consumePostgresQuota(userId: string, dayKey: string, limit: number): Promise<number> {
+    return prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ id: string; options: unknown }>>`
+        SELECT id, options
+        FROM providers
+        WHERE user_id = ${userId} AND type = 'cloudflare'
+        ORDER BY created_at ASC
+        FOR UPDATE
+      `;
+
+      const rowIds = rows.map((r) => r.id);
+      const creds = rowIds.length > 0
+        ? await tx.providerCredentials.findMany({
+            where: { providerId: { in: rowIds } },
+            select: { providerId: true },
+          })
+        : [];
+      const credSet = new Set(creds.map((c) => c.providerId));
+
+      const managed = rows.find((r) =>
+        this.isManagedFreeRecord({ type: 'cloudflare', options: r.options }, credSet.has(r.id))
+      );
+
+      if (!managed) {
+        const startOfUtcDay = new Date(`${dayKey}T00:00:00.000Z`);
+        const count = await tx.historyEvent.count({
+          where: {
+            userId,
+            createdAt: { gte: startOfUtcDay },
+            provider: { type: 'cloudflare' },
+          },
+        });
+        if (count >= limit) {
+          throw new RateLimitError(
+            `Daily free tier limit reached (${limit}/${limit} requests). Your allowance resets at 00:00 UTC — or add your own free Groq/OpenRouter/Cloudflare key under AI Providers for unlimited access.`
+          );
+        }
+        return count + 1;
+      }
+
+      const opts = ((managed.options as Record<string, unknown> | null) || {});
+      const quota = (opts.freeTierQuota as StoredQuotaState | undefined) || {};
+      const currentCount = quota.dayKey === dayKey ? Math.max(0, Number(quota.used) || 0) : 0;
+
+      if (currentCount >= limit) {
+        throw new RateLimitError(
+          `Daily free tier limit reached (${limit}/${limit} requests). Your allowance resets at 00:00 UTC — or add your own free Groq/OpenRouter/Cloudflare key under AI Providers for unlimited access.`
+        );
+      }
+
+      const nextCount = currentCount + 1;
+      await tx.provider.update({
+        where: { id: managed.id },
+        data: {
+          options: {
+            ...opts,
+            managedFree: true,
+            freeTierQuota: {
+              dayKey,
+              used: nextCount,
+            },
+          } as any,
+        },
+      });
+
+      return nextCount;
+    });
+  }
+
+  /**
    * Get current daily free tier quota status for a user
    */
   async getQuotaStatus(userId?: string): Promise<FreeTierQuotaStatus> {
@@ -78,11 +204,28 @@ export class FreeTierQuotaService {
       };
     }
 
-    try {
-      const redis = getRedisClient();
-      const raw = await redis.get(this.getRedisQuotaKey(userId, dayKey));
-      const used = raw ? Math.max(0, parseInt(raw, 10) || 0) : 0;
+    if (this.isRedisReady()) {
+      try {
+        const redis = getRedisClient();
+        const raw = await redis.get(this.getRedisQuotaKey(userId, dayKey));
+        if (raw !== null) {
+          const used = Math.max(0, parseInt(raw, 10) || 0);
+          return {
+            enabled,
+            used,
+            limit,
+            remaining: Math.max(0, limit - used),
+            resetAt,
+            model: resolveCloudflareModelId(config.cloudflare.defaultModel),
+          };
+        }
+      } catch (error) {
+        logger.warn('Failed to fetch free tier quota from Redis (falling back to Postgres):', error);
+      }
+    }
 
+    try {
+      const used = await this.getPostgresQuotaUsed(userId, dayKey);
       return {
         enabled,
         used,
@@ -92,7 +235,7 @@ export class FreeTierQuotaService {
         model: resolveCloudflareModelId(config.cloudflare.defaultModel),
       };
     } catch (error) {
-      logger.warn('Failed to fetch free tier quota from Redis (failing open):', error);
+      logger.warn('Failed to fetch free tier quota from Postgres:', error);
       return {
         enabled,
         used: 0,
@@ -123,33 +266,37 @@ export class FreeTierQuotaService {
     const limit = config.cloudflare.dailyUserLimit;
     const key = this.getRedisQuotaKey(userId, dayKey);
 
-    try {
-      const redis = getRedisClient();
-      const currentRaw = await redis.get(key);
-      const currentCount = currentRaw ? parseInt(currentRaw, 10) || 0 : 0;
+    if (this.isRedisReady()) {
+      try {
+        const redis = getRedisClient();
+        const currentRaw = await redis.get(key);
+        const currentCount = currentRaw ? parseInt(currentRaw, 10) || 0 : 0;
 
-      if (currentCount >= limit) {
-        throw new RateLimitError(
-          `Daily free tier limit reached (${limit}/${limit} requests). Your allowance resets at 00:00 UTC — or add your own free Groq/OpenRouter/Cloudflare key under AI Providers for unlimited access.`
-        );
-      }
-
-      const newCount = await redis.incr(key);
-      if (newCount === 1) {
-        await redis.expire(key, ttlSeconds);
-      } else {
-        const ttl = await redis.ttl(key);
-        if (ttl < 0) {
-          await redis.expire(key, ttlSeconds);
+        if (currentCount >= limit) {
+          throw new RateLimitError(
+            `Daily free tier limit reached (${limit}/${limit} requests). Your allowance resets at 00:00 UTC — or add your own free Groq/OpenRouter/Cloudflare key under AI Providers for unlimited access.`
+          );
         }
+
+        const newCount = await redis.incr(key);
+        if (newCount === 1) {
+          await redis.expire(key, ttlSeconds);
+        } else {
+          const ttl = await redis.ttl(key);
+          if (ttl < 0) {
+            await redis.expire(key, ttlSeconds);
+          }
+        }
+        return;
+      } catch (error) {
+        if (error instanceof RateLimitError) {
+          throw error;
+        }
+        logger.warn('Redis free-tier quota check failed (falling back to Postgres):', error);
       }
-    } catch (error) {
-      if (error instanceof RateLimitError) {
-        throw error;
-      }
-      // Fail open if Redis is temporarily unavailable
-      logger.warn('Redis free-tier quota check failed (allowing request):', error);
     }
+
+    await this.consumePostgresQuota(userId, dayKey, limit);
   }
 
   /**
@@ -180,7 +327,9 @@ export class FreeTierQuotaService {
 
   private async migrateDeprecatedManagedProvider(provider: Provider): Promise<Provider> {
     const resolvedModel = resolveCloudflareModelId(provider.modelId);
-    if (resolvedModel === provider.modelId) {
+    const shouldRename = LEGACY_FREE_PROVIDER_NAMES.has(provider.name);
+
+    if (resolvedModel === provider.modelId && !shouldRename) {
       return provider;
     }
 
@@ -188,10 +337,7 @@ export class FreeTierQuotaService {
       where: { id: provider.id },
       data: {
         modelId: resolvedModel,
-        name:
-          provider.name === 'RewriteBot Free (Qwen3 30B)'
-            ? BUILT_IN_FREE_PROVIDER_NAME
-            : provider.name,
+        name: shouldRename ? BUILT_IN_FREE_PROVIDER_NAME : provider.name,
       },
     });
   }

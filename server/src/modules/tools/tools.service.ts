@@ -61,6 +61,7 @@ export class ToolsService {
 
     try {
       const response = await aiOrchestrator.checkGrammar({
+        userId,
         text: input.text,
         language: input.language || 'en',
         providerId: input.providerId,
@@ -127,6 +128,7 @@ export class ToolsService {
 
     try {
       const response = await aiOrchestrator.humanize({
+        userId,
         text: input.text,
         mode: input.mode,
         language: input.language || 'auto',
@@ -187,6 +189,7 @@ export class ToolsService {
 
     try {
       const response = await aiOrchestrator.summarize({
+        userId,
         text: input.text,
         length: input.length,
         format: input.format,
@@ -248,6 +251,7 @@ export class ToolsService {
 
     try {
       const response = await aiOrchestrator.translate({
+        userId,
         text: input.text,
         sourceLanguage: input.sourceLanguage || 'auto',
         targetLanguage: input.targetLanguage,
@@ -314,6 +318,7 @@ export class ToolsService {
 
     try {
       const response = await aiOrchestrator.generateCitation({
+        userId,
         source,
         style,
         providerId,
@@ -389,6 +394,7 @@ export class ToolsService {
 
     try {
       const response = await aiOrchestrator.checkPlagiarism({
+        userId,
         text: input.text,
         providerId: input.providerId,
         modelId: input.modelId,

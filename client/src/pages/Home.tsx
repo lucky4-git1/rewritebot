@@ -477,6 +477,9 @@ export function Home() {
         } finally {
           setIsAutoScanRunning(false);
           setIsScanningPlagiarism(false);
+          if (provider.isManagedFree) {
+            refreshFreeTier();
+          }
         }
       }
       // ────────────────────────────────────────────────────────────────────────
@@ -768,6 +771,7 @@ export function Home() {
         modelId: provider.modelId,
       });
       setGrammarReport(res);
+      if (provider.isManagedFree) refreshFreeTier();
 
       if (activeSuiteTool === 'grammar') {
         // Automatically put corrected text into Output pane and set tab to diff
@@ -789,7 +793,7 @@ export function Home() {
       }
     } catch (err: any) {
       console.error('Grammar check failed:', err);
-      showToast(err.message || 'Grammar check failed', 'error');
+      showToast(apiClient.handleError(err) || 'Grammar check failed', 'error');
     } finally {
       setIsCheckingGrammar(false);
     }
@@ -838,6 +842,7 @@ export function Home() {
       setPlagiarismReport(null);
       setMobileTab('output');
       showToast(`Text successfully humanized (${humanizeMode} tone)!`, 'success');
+      if (provider.isManagedFree) refreshFreeTier();
 
       // Release button immediately so the user can interact right away
       setIsHumanizing(false);
@@ -855,10 +860,12 @@ export function Home() {
         });
       }).catch((scanErr) => {
         console.warn('Post-humanize plagiarism re-scan skipped:', scanErr);
+      }).finally(() => {
+        if (provider.isManagedFree) refreshFreeTier();
       });
     } catch (err: any) {
       console.error('Humanize failed:', err);
-      showToast(err.message || 'Humanize failed', 'error');
+      showToast(apiClient.handleError(err) || 'Humanize failed', 'error');
       setIsHumanizing(false);
     }
   };
@@ -890,9 +897,10 @@ export function Home() {
       setActiveTab('plain');
       setMobileTab('output');
       showToast('Summary generated successfully!', 'success');
+      if (provider.isManagedFree) refreshFreeTier();
     } catch (err: any) {
       console.error('Summarize failed:', err);
-      showToast(err.message || 'Summarization failed', 'error');
+      showToast(apiClient.handleError(err) || 'Summarization failed', 'error');
     } finally {
       setIsSummarizing(false);
     }
@@ -924,9 +932,10 @@ export function Home() {
       setActiveTab('plain');
       setMobileTab('output');
       showToast(`Translated text to ${targetLang.toUpperCase()} successfully!`, 'success');
+      if (provider.isManagedFree) refreshFreeTier();
     } catch (err: any) {
       console.error('Translate failed:', err);
-      showToast(err.message || 'Translation failed', 'error');
+      showToast(apiClient.handleError(err) || 'Translation failed', 'error');
     } finally {
       setIsTranslating(false);
     }
@@ -960,9 +969,10 @@ export function Home() {
 
       setPlagiarismReport(res);
       showToast(`Plagiarism scan complete! ${res.originalityScore}% Original`, 'success');
+      if (provider.isManagedFree) refreshFreeTier();
     } catch (err: any) {
       console.error('Plagiarism check error:', err);
-      showToast(err.message || 'Plagiarism scan failed. Check provider credentials.', 'error');
+      showToast(apiClient.handleError(err) || 'Plagiarism scan failed. Check provider credentials.', 'error');
     } finally {
       setIsScanningPlagiarism(false);
     }
@@ -1033,9 +1043,10 @@ export function Home() {
           : 'Sentence rewritten! Document updated.',
         'success'
       );
+      if (provider.isManagedFree) refreshFreeTier();
     } catch (err: any) {
       console.error('Failed to rewrite sentence in-place:', err);
-      showToast(err.message || 'Failed to rewrite sentence', 'error');
+      showToast(apiClient.handleError(err) || 'Failed to rewrite sentence', 'error');
     } finally {
       setRewritingSentenceIndex(null);
     }
@@ -1123,6 +1134,7 @@ export function Home() {
       sources: newOriginality === 100 ? [] : report.sources,
     });
     setSelectedMatchIndex(null);
+    if (provider.isManagedFree) refreshFreeTier();
   };
 
   const handleAutoFixAll = async () => {
@@ -1139,7 +1151,7 @@ export function Home() {
       showToast('All flagged sentences rewritten in-place! Document is now original.', 'success');
     } catch (err: any) {
       console.error('Auto-fix failed:', err);
-      showToast(err.message || 'Auto-fix failed', 'error');
+      showToast(apiClient.handleError(err) || 'Auto-fix failed', 'error');
     } finally {
       setIsAutoFixingAll(false);
     }
@@ -1214,19 +1226,23 @@ export function Home() {
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '8px',
+                  gap: '6px',
                   background: 'var(--rb-surface-cream)',
-                  padding: '6px 14px',
-                  borderRadius: '20px',
+                  padding: '4px 10px',
+                  borderRadius: '999px',
                   border: '1px solid var(--rb-border)',
-                  fontSize: '13px',
+                  fontSize: '12px',
+                  maxWidth: '280px',
                 }}
               >
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }} />
-                <span style={{ color: 'var(--rb-text-secondary)', fontWeight: 500 }}>Provider:</span>
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#10b981', flexShrink: 0 }} />
                 <select
                   value={selectedProviderId}
                   onChange={(e) => setSelectedProviderId(e.target.value)}
+                  title={(() => {
+                    const active = providers.find((p) => p.id === selectedProviderId);
+                    return active ? `${active.name} (${active.type} / ${active.modelId})` : 'Select AI provider';
+                  })()}
                   style={{
                     border: 'none',
                     background: 'transparent',
@@ -1234,12 +1250,14 @@ export function Home() {
                     color: 'var(--rb-text)',
                     cursor: 'pointer',
                     outline: 'none',
-                    fontSize: '13px',
+                    fontSize: '12px',
+                    maxWidth: '140px',
+                    textOverflow: 'ellipsis',
                   }}
                 >
                   {providers.map((p) => (
                     <option key={p.id} value={p.id} style={{ background: 'var(--rb-surface)', color: 'var(--rb-text)' }}>
-                      {p.name} ({p.type} / {p.modelId})
+                      {p.isManagedFree ? 'Llama 3.3 70B' : p.name}
                     </option>
                   ))}
                 </select>
@@ -1249,21 +1267,22 @@ export function Home() {
                     style={{
                       fontSize: '11px',
                       fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: '10px',
+                      padding: '1px 6px',
+                      borderRadius: '999px',
+                      whiteSpace: 'nowrap',
                       background: freeTier.remaining > 3 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)',
                       color: freeTier.remaining > 3 ? '#059669' : '#dc2626',
                     }}
                   >
-                    Free: {freeTier.remaining}/{freeTier.limit}
+                    {freeTier.remaining}/{freeTier.limit} free
                   </span>
                 )}
                 <button
                   onClick={() => navigate('/providers')}
                   title="Manage Providers"
-                  style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--rb-text-muted)', padding: '2px' }}
+                  style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--rb-text-muted)', padding: '2px', display: 'flex', alignItems: 'center' }}
                 >
-                  <Settings size={14} />
+                  <Settings size={13} />
                 </button>
               </div>
             ) : (
@@ -1553,7 +1572,7 @@ export function Home() {
                   >
                     {providers.map((p) => (
                       <option key={p.id} value={p.id} style={{ background: 'var(--rb-surface)', color: 'var(--rb-text)' }}>
-                        {p.name} ({p.type} / {p.modelId})
+                        {p.isManagedFree ? 'Llama 3.3 70B' : `${p.name} (${p.modelId})`}
                       </option>
                     ))}
                   </select>
