@@ -43,6 +43,7 @@ export const PROVIDER_TYPES = {
   XAI: 'xai',
   OLLAMA: 'ollama',
   LMSTUDIO: 'lmstudio',
+  CLOUDFLARE: 'cloudflare',
   GENERIC: 'generic-openai',
 } as const;
 

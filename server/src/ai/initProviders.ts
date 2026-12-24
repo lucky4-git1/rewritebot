@@ -30,6 +30,8 @@ import {
   cerebrasMetadata,
   huggingfaceMetadata,
   xaiMetadata,
+  createCloudflareProvider,
+  cloudflareMetadata,
 } from './providers';
 import { logger } from '../config/logger';
 
@@ -133,6 +135,12 @@ export function initializeProviders(): void {
     xaiMetadata
   );
 
+  providerRegistry.registerProviderType(
+    'cloudflare',
+    createCloudflareProvider,
+    cloudflareMetadata
+  );
+
   logger.info(`✓ Registered ${providerRegistry.getProviderTypes().length} provider types`);
-  logger.info('Available providers: Generic OpenAI, Ollama, LM Studio, OpenAI, Anthropic, Gemini, NVIDIA, OpenRouter, Groq, Together, DeepSeek, Mistral, Cerebras, HuggingFace, xAI');
+  logger.info('Available providers: Generic OpenAI, Ollama, LM Studio, OpenAI, Anthropic, Gemini, NVIDIA, OpenRouter, Groq, Together, DeepSeek, Mistral, Cerebras, HuggingFace, xAI, Cloudflare Workers AI');
 }

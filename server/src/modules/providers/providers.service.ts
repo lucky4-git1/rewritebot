@@ -7,15 +7,34 @@ import { AddProviderInput, UpdateProviderInput } from '@rewritebot/shared';
 import { NotFoundError, ValidationError, ForbiddenError } from '../../utils/errors';
 import { logger } from '../../config/logger';
 import { DiagnosticLogger } from '../../utils/diagnostics';
+import { freeTierQuotaService } from '../../ai/FreeTierQuotaService';
+
+export type SafeProvider = Provider & {
+  hasCustomKey?: boolean;
+  isManagedFree?: boolean;
+};
 
 export class ProvidersService {
   /**
-   * Get all providers for a user
+   * Get all providers for a user (auto-provisions built-in free tier if empty and configured)
    */
-  async getUserProviders(userId: string): Promise<Provider[]> {
-    return prisma.provider.findMany({
+  async getUserProviders(userId: string): Promise<SafeProvider[]> {
+    await freeTierQuotaService.ensureFreeTierProviderForUser(userId);
+
+    const rows = await prisma.provider.findMany({
       where: { userId },
+      include: { credentials: { select: { id: true } } },
       orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    return rows.map(({ credentials, ...rest }) => {
+      const hasCustomKey = Boolean(credentials?.id);
+      const isManagedFree = freeTierQuotaService.isManagedFreeRecord(rest, hasCustomKey);
+      return {
+        ...rest,
+        hasCustomKey,
+        isManagedFree,
+      };
     });
   }
 
@@ -91,6 +110,19 @@ export class ProvidersService {
       provider.isDefault = true;
     }
 
+    if (input.type === 'cloudflare' && input.apiKey) {
+      await prisma.provider.update({
+        where: { id: provider.id },
+        data: {
+          options: {
+            ...((provider.options as Record<string, unknown>) || {}),
+            hasCustomKey: true,
+            managedFree: false,
+          },
+        },
+      });
+    }
+
     logger.info(`User ${userId} added provider: ${provider.name} (${provider.type})`);
 
     return provider;
@@ -121,9 +153,11 @@ export class ProvidersService {
     }
 
     // Handle API key update
+    let clearedManagedFree = false;
     if (input.apiKey !== undefined && input.apiKey !== '') {
       const { encrypted, iv, tag } = encrypt(input.apiKey);
-      
+      clearedManagedFree = true;
+
       await prisma.providerCredentials.upsert({
         where: { providerId },
         create: {
@@ -140,6 +174,16 @@ export class ProvidersService {
       });
     }
 
+    const existingOptions = (await this.getProvider(providerId, userId)).options as Record<string, unknown> | null;
+    const mergedOptions =
+      input.options || clearedManagedFree
+        ? {
+            ...(existingOptions || {}),
+            ...(input.options || {}),
+            ...(clearedManagedFree ? { hasCustomKey: true, managedFree: false } : {}),
+          }
+        : undefined;
+
     // Update provider
     const provider = await prisma.provider.update({
       where: { id: providerId },
@@ -149,7 +193,7 @@ export class ProvidersService {
         authenticationType: input.authenticationType,
         modelId: input.modelId,
         isDefault: input.isDefault,
-        options: input.options || undefined,
+        options: mergedOptions as any,
       },
     });
 
@@ -459,6 +503,12 @@ export class ProvidersService {
       );
     }
 
+    const providerOpts = (provider.options as Record<string, unknown>) || {};
+    const isManagedFree = freeTierQuotaService.isManagedFreeRecord(
+      provider,
+      Boolean(apiKey)
+    );
+
     // Create provider instance
     const providerInstance = providerRegistry.createProvider({
       id: provider.id,
@@ -467,7 +517,10 @@ export class ProvidersService {
       baseUrl: provider.baseUrl || undefined,
       apiKey,
       modelId: provider.modelId || undefined,
-      options: (provider.options as Record<string, unknown>) || {},
+      options: {
+        ...providerOpts,
+        managedFree: isManagedFree,
+      },
     });
 
     return providerInstance;

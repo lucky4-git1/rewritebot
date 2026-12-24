@@ -14,6 +14,7 @@ export * from './MistralProvider';
 export * from './CerebrasProvider';
 export * from './HuggingFaceProvider';
 export * from './XAIProvider';
+export * from './CloudflareProvider';
 
 // Provider metadata
 import { ProviderMetadata } from '../types';

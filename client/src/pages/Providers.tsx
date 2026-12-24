@@ -30,6 +30,17 @@ interface Provider {
   baseUrl?: string;
   connectionStatus?: string;
   lastTested?: string;
+  hasCustomKey?: boolean;
+  isManagedFree?: boolean;
+}
+
+interface FreeTierStatus {
+  enabled: boolean;
+  used: number;
+  limit: number;
+  remaining: number;
+  resetAt: string;
+  model: string;
 }
 
 interface ProviderType {
@@ -47,6 +58,8 @@ export function Providers() {
 
   const [providers, setProviders] = useState<Provider[]>([]);
   const [providerTypes, setProviderTypes] = useState<ProviderType[]>([]);
+  const [freeTier, setFreeTier] = useState<FreeTierStatus | null>(null);
+  const [enablingFreeTier, setEnablingFreeTier] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -94,16 +107,32 @@ export function Providers() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [providersData, typesData] = await Promise.all([
+      const [providersData, typesData, freeTierData] = await Promise.all([
         apiClient.get<Provider[]>('/providers'),
         apiClient.get<ProviderType[]>('/providers/types'),
+        apiClient.get<FreeTierStatus>('/providers/free-tier').catch(() => null),
       ]);
       setProviders(providersData);
       setProviderTypes(typesData);
+      if (freeTierData) setFreeTier(freeTierData);
       setLoading(false);
     } catch (err: any) {
       setError(err.message || 'Failed to load providers');
       setLoading(false);
+    }
+  };
+
+  const handleEnableFreeTier = async () => {
+    try {
+      setEnablingFreeTier(true);
+      setError('');
+      await apiClient.post<Provider>('/providers/free-tier', {});
+      await loadData();
+      showSuccess('Built-in RewriteBot Free Tier enabled and set as default!');
+    } catch (err: any) {
+      setError(apiClient.handleError(err));
+    } finally {
+      setEnablingFreeTier(false);
     }
   };
 
@@ -115,6 +144,7 @@ export function Providers() {
       nvidia: 'meta/llama-3.2-11b-vision-instruct',
       ollama: 'llama3.2',
       anthropic: 'claude-3-haiku-20240307',
+      cloudflare: '@cf/qwen/qwen3-30b-a3b-fp8',
     };
 
     setFormData({
@@ -175,6 +205,7 @@ export function Providers() {
           nvidia: 'openai',
           xai: 'openai',
           openrouter: 'openai',
+          cloudflare: 'openai',
         };
 
         const needsApiKey = !['ollama', 'lmstudio'].includes(formData.type);
@@ -409,6 +440,66 @@ export function Providers() {
               }}
             >
               <CheckCircle size={18} /> {successMessage}
+            </div>
+          )}
+
+          {/* Built-in Zero-Setup Free Tier Banner */}
+          {freeTier?.enabled && (
+            <div
+              style={{
+                background: 'var(--rb-surface)',
+                border: '1px solid var(--rb-border)',
+                borderRadius: '12px',
+                padding: '16px 20px',
+                marginBottom: '20px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+                boxShadow: 'var(--rb-shadow)',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                  <span style={{ fontWeight: 700, fontSize: '15px', color: 'var(--rb-text)' }}>
+                    ⚡ Built-in Free AI Tier (Zero Setup)
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '10px',
+                      background: freeTier.remaining > 3 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                      color: freeTier.remaining > 3 ? '#059669' : '#dc2626',
+                    }}
+                  >
+                    {freeTier.remaining}/{freeTier.limit} free requests left today
+                  </span>
+                </div>
+                <div style={{ fontSize: '12.5px', color: 'var(--rb-text-secondary)' }}>
+                  Powered by <code>{freeTier.model}</code> via Cloudflare Workers AI — no API key needed (resets 00:00 UTC). Add your own Groq/OpenAI key anytime for unlimited usage.
+                </div>
+              </div>
+              {!providers.some((p) => p.isManagedFree) && (
+                <button
+                  onClick={handleEnableFreeTier}
+                  disabled={enablingFreeTier}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: 'var(--rb-primary)',
+                    color: '#fff',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    cursor: enablingFreeTier ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {enablingFreeTier ? 'Enabling...' : 'Use Built-in Free Tier'}
+                </button>
+              )}
             </div>
           )}
 
@@ -684,6 +775,46 @@ export function Providers() {
                           { id: 'llama3.1:8b', label: 'Llama 3.1 (8B)' },
                           { id: 'qwen2.5:3b', label: 'Qwen 2.5 (3B)' },
                           { id: 'mistral', label: 'Mistral (7B)' },
+                        ].map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setFormData({ ...formData, modelId: m.id })}
+                            style={{
+                              border: formData.modelId === m.id
+                                ? '1.5px solid var(--rb-primary)'
+                                : '1px solid var(--rb-border)',
+                              background: formData.modelId === m.id
+                                ? 'rgba(103, 6, 38, 0.08)'
+                                : 'var(--rb-surface-cream)',
+                              color: formData.modelId === m.id
+                                ? 'var(--rb-primary)'
+                                : 'var(--rb-text)',
+                              borderRadius: '14px',
+                              padding: '3px 10px',
+                              fontSize: '11px',
+                              fontWeight: formData.modelId === m.id ? 700 : 500,
+                              cursor: 'pointer',
+                              transition: 'all 0.15s ease',
+                            }}
+                          >
+                            {m.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {formData.type === 'cloudflare' && (
+                    <div style={{ marginTop: '8px' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--rb-text-secondary)', marginBottom: '6px' }}>
+                        Recommended Cloudflare Workers AI models:
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                        {[
+                          { id: '@cf/qwen/qwen3-30b-a3b-fp8', label: 'Qwen3 30B MoE (Recommended)' },
+                          { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', label: 'Llama 3.3 70B' },
+                          { id: '@cf/meta/llama-3.1-8b-instruct-fp8-fast', label: 'Llama 3.1 8B' },
+                          { id: '@cf/meta/llama-3.2-3b-instruct', label: 'Llama 3.2 3B' },
                         ].map((m) => (
                           <button
                             key={m.id}
@@ -1182,6 +1313,20 @@ export function Providers() {
                         >
                           {p.type}
                         </span>
+                        {p.isManagedFree && (
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              background: 'rgba(16, 185, 129, 0.14)',
+                              color: '#059669',
+                              padding: '2px 8px',
+                              borderRadius: '4px',
+                            }}
+                          >
+                            BUILT-IN FREE (NO KEY)
+                          </span>
+                        )}
                       </div>
 
                       <div style={{ fontSize: '13px', color: 'var(--rb-text-secondary)', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>

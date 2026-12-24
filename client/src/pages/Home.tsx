@@ -70,6 +70,7 @@ export function Home() {
 
   const [providers, setProviders] = useState<any[]>([]);
   const [selectedProviderId, setSelectedProviderId] = useState('');
+  const [freeTier, setFreeTier] = useState<{ enabled: boolean; used: number; limit: number; remaining: number } | null>(null);
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
   const [copied, setCopied] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -186,10 +187,23 @@ export function Home() {
     }, 4000);
   };
 
+  const refreshFreeTier = async () => {
+    try {
+      const ft = await apiClient.get<any>('/providers/free-tier');
+      setFreeTier(ft);
+    } catch {
+      // Optional endpoint - ignore safely
+    }
+  };
+
   const loadProviders = async () => {
     try {
-      const data = await apiClient.get<any[]>('/providers');
+      const [data, ft] = await Promise.all([
+        apiClient.get<any[]>('/providers'),
+        apiClient.get<any>('/providers/free-tier').catch(() => null),
+      ]);
       setProviders(data);
+      if (ft) setFreeTier(ft);
       if (data.length > 0) {
         const defaultProvider = data.find((p) => p.isDefault) || data[0];
         setSelectedProviderId(defaultProvider.id);
@@ -419,6 +433,10 @@ export function Home() {
         if (result && result.text && result.text.trim().length > 0) {
           showToast('Paraphrase completed successfully!', 'success');
         }
+      }
+
+      if (provider.isManagedFree) {
+        refreshFreeTier();
       }
 
       // ── Plagiarism Guard auto-pipeline ──────────────────────────────────────
@@ -1225,6 +1243,21 @@ export function Home() {
                     </option>
                   ))}
                 </select>
+                {freeTier?.enabled && providers.find((p) => p.id === selectedProviderId)?.isManagedFree && (
+                  <span
+                    title="Built-in free tier daily allowance (resets 00:00 UTC)"
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '10px',
+                      background: freeTier.remaining > 3 ? 'rgba(16, 185, 129, 0.14)' : 'rgba(239, 68, 68, 0.14)',
+                      color: freeTier.remaining > 3 ? '#059669' : '#dc2626',
+                    }}
+                  >
+                    Free: {freeTier.remaining}/{freeTier.limit}
+                  </span>
+                )}
                 <button
                   onClick={() => navigate('/providers')}
                   title="Manage Providers"

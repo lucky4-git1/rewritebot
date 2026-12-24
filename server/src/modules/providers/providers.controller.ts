@@ -4,6 +4,7 @@ import { validateSchema } from '../../utils/validation';
 import { successResponse, paginatedResponse } from '../../utils/response';
 import { addProviderSchema, updateProviderSchema } from '@rewritebot/shared';
 import { maskApiKey } from '../../security/crypto';
+import { freeTierQuotaService } from '../../ai/FreeTierQuotaService';
 
 export class ProvidersController {
   private providersService: ProvidersService;
@@ -190,5 +191,40 @@ export class ProvidersController {
     const result = await this.providersService.testParaphrase(providerId, userId);
 
     successResponse(reply, result);
+  }
+
+  /**
+   * Get built-in free tier quota status
+   * GET /api/v1/providers/free-tier
+   */
+  async getFreeTierStatus(
+    request: FastifyRequest,
+    reply: FastifyReply
+  ): Promise<void> {
+    const userId = (request as any).user?.id;
+    const status = await freeTierQuotaService.getQuotaStatus(userId);
+    successResponse(reply, status);
+  }
+
+  /**
+   * Enable / activate the built-in free tier provider for the user
+   * POST /api/v1/providers/free-tier
+   */
+  async enableFreeTierProvider(
+    request: FastifyRequest,
+    reply: FastifyReply
+  ): Promise<void> {
+    const userId = (request as any).user?.id;
+    const provider = await freeTierQuotaService.enableBuiltInFreeProvider(userId, true);
+    successResponse(
+      reply,
+      {
+        ...provider,
+        options: undefined,
+        hasCustomKey: false,
+        isManagedFree: true,
+      },
+      201
+    );
   }
 }

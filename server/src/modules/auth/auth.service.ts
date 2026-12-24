@@ -6,6 +6,7 @@ import { UnauthorizedError, ConflictError, ValidationError } from '../../utils/e
 import { RegisterInput, LoginInput } from '@rewritebot/shared';
 import { config } from '../../config';
 import { FastifyInstance } from 'fastify';
+import { freeTierQuotaService } from '../../ai/FreeTierQuotaService';
 
 export class AuthService {
   private fastify?: FastifyInstance;
@@ -63,6 +64,9 @@ export class AuthService {
         theme: 'light',
       },
     });
+
+    // Auto-provision built-in free tier provider so non-technical users can start immediately
+    await freeTierQuotaService.ensureFreeTierProviderForUser(user.id).catch(() => {});
 
     // Generate tokens
     const refreshToken = generateToken(64);

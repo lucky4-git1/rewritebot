@@ -20,6 +20,20 @@ export async function providersRoutes(fastify: FastifyInstance) {
     return controller.getProviderTypes(request as any, reply);
   });
 
+  // Get built-in free tier quota status
+  fastify.get('/free-tier', {
+    preHandler: [apiRateLimit],
+  }, async (request, reply) => {
+    return controller.getFreeTierStatus(request as any, reply);
+  });
+
+  // Enable / activate built-in free tier provider
+  fastify.post('/free-tier', {
+    preHandler: [apiRateLimit],
+  }, async (request, reply) => {
+    return controller.enableFreeTierProvider(request as any, reply);
+  });
+
   // List user's providers
   fastify.get('/', {
     preHandler: [apiRateLimit],

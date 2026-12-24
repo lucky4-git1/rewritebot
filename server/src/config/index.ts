@@ -52,6 +52,12 @@ const envSchema = z.object({
   // NVIDIA Provider Configuration
   NVIDIA_TIMEOUT_MS: z.string().transform(Number).default('180000'),
   NVIDIA_MAX_TOKENS: z.string().transform(Number).default('8192'),
+
+  // Built-in Free Tier (Cloudflare Workers AI)
+  CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
+  CLOUDFLARE_API_TOKEN: z.string().optional(),
+  CLOUDFLARE_DEFAULT_MODEL: z.string().default('@cf/qwen/qwen3-30b-a3b-fp8'),
+  FREE_TIER_DAILY_LIMIT: z.string().transform(Number).default('25'),
 });
 
 // Parse and validate environment variables
@@ -118,5 +124,15 @@ export const config = {
   nvidia: {
     timeoutMs: parsed.data.NVIDIA_TIMEOUT_MS,
     maxTokens: parsed.data.NVIDIA_MAX_TOKENS,
+  },
+
+  cloudflare: {
+    accountId: parsed.data.CLOUDFLARE_ACCOUNT_ID?.trim() || '',
+    apiToken: parsed.data.CLOUDFLARE_API_TOKEN?.trim() || '',
+    defaultModel: parsed.data.CLOUDFLARE_DEFAULT_MODEL,
+    dailyUserLimit: parsed.data.FREE_TIER_DAILY_LIMIT,
+    isConfigured: Boolean(
+      parsed.data.CLOUDFLARE_ACCOUNT_ID?.trim() && parsed.data.CLOUDFLARE_API_TOKEN?.trim()
+    ),
   },
 } as const;

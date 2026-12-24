@@ -20,6 +20,7 @@ import { MultiSourceSearchEngine } from './MultiSourceSearchEngine';
 import { qualityGate, QualityEvaluationResult } from './QualityGate';
 import { linguisticEvaluator, LinguisticEvaluationResult } from './LinguisticEvaluator';
 import { postProcessHumanizeText } from './HumanizerPostProcessor';
+import { freeTierQuotaService } from './FreeTierQuotaService';
 
 interface EvaluatedCandidate {
   response: AIResponse;
@@ -118,6 +119,12 @@ export class AIOrchestrator {
 
     // Get provider (from registry or database) with ownership validation
     const provider = await this.getOrCreateProvider(request.providerId, request.userId);
+
+    // Enforce per-user daily quota once per user request if using built-in managed free tier
+    const providerOpts = ((provider as any).options as Record<string, unknown> | undefined) || {};
+    if (provider.type === 'cloudflare' && providerOpts.managedFree === true) {
+      await freeTierQuotaService.consumeQuota(request.userId);
+    }
     
     diag?.log('PROVIDER_RESOLVED', {
       providerId: provider.id,
@@ -447,6 +454,12 @@ export class AIOrchestrator {
     }
 
     // Direct streaming path preserved for local models (prevents CPU timeout & preserves token speed)
+    // Enforce quota here as well if a managed free tier request takes the direct stream path
+    const providerOpts = ((provider as any).options as Record<string, unknown> | undefined) || {};
+    if (provider.type === 'cloudflare' && providerOpts.managedFree === true) {
+      await freeTierQuotaService.consumeQuota(request.userId);
+    }
+
     const systemPrompt = request.systemPrompt || this.promptEngine.buildSystemPrompt(request);
     const userPrompt = request.systemPrompt ? request.text : this.promptEngine.buildUserPrompt(request);
 
@@ -1077,6 +1090,12 @@ CRITICAL FORMATTING INSTRUCTIONS:
       }
     }
 
+    const providerOpts = (provider.options as Record<string, unknown>) || {};
+    const isManagedFree = freeTierQuotaService.isManagedFreeRecord(
+      provider,
+      Boolean(apiKey)
+    );
+
     // Create provider instance in registry
     const providerInstance = providerRegistry.createProvider({
       id: provider.id,
@@ -1085,7 +1104,10 @@ CRITICAL FORMATTING INSTRUCTIONS:
       baseUrl: provider.baseUrl || undefined,
       apiKey,
       modelId: provider.modelId || undefined,
-      options: (provider.options as Record<string, unknown>) || {},
+      options: {
+        ...providerOpts,
+        managedFree: isManagedFree,
+      },
     });
 
     logger.info(`Loaded provider from database: ${provider.name} (${provider.type})`);
