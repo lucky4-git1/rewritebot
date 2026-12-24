@@ -24,14 +24,20 @@ export class ParaphraseService {
       });
 
       if (!resolvedProviderId || !resolvedModelId) {
-        const defaultProvider =
-          (await prisma.provider.findFirst({
-            where: { isDefault: true },
-          })) || (await prisma.provider.findFirst());
+        const defaultProvider = userId
+          ? (await prisma.provider.findFirst({
+              where: { userId, isDefault: true },
+            })) ||
+            (await prisma.provider.findFirst({
+              where: { userId },
+            }))
+          : (await prisma.provider.findFirst({
+              where: { isDefault: true },
+            })) || (await prisma.provider.findFirst());
 
         if (defaultProvider) {
-          resolvedProviderId = defaultProvider.id;
-          resolvedModelId = defaultProvider.modelId || '';
+          resolvedProviderId = resolvedProviderId || defaultProvider.id;
+          resolvedModelId = resolvedModelId || defaultProvider.modelId || '';
         }
       }
 
