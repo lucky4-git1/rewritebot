@@ -113,7 +113,7 @@ export function Providers() {
       groq: 'qwen/qwen3.8-27b',
       openai: 'gpt-3.5-turbo',
       nvidia: 'meta/llama-3.2-11b-vision-instruct',
-      ollama: 'ari-paraphraser-1.5b',
+      ollama: 'llama3.2',
       anthropic: 'claude-3-haiku-20240307',
     };
 
@@ -680,34 +680,29 @@ export function Providers() {
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
                         {[
-                          { id: 'ari-paraphraser-1.5b', label: '⭐ ARI Paraphraser (1.5B - Official)', highlight: true },
-                          { id: 'ari-rewritebot', label: 'ARI 135M (Ultra-Lite)' },
                           { id: 'llama3.2', label: 'Llama 3.2 (3B)' },
                           { id: 'llama3.1:8b', label: 'Llama 3.1 (8B)' },
                           { id: 'qwen2.5:3b', label: 'Qwen 2.5 (3B)' },
+                          { id: 'mistral', label: 'Mistral (7B)' },
                         ].map((m) => (
                           <button
                             key={m.id}
                             type="button"
                             onClick={() => setFormData({ ...formData, modelId: m.id })}
                             style={{
-                              border: formData.modelId === m.id 
-                                ? '1.5px solid var(--rb-primary)' 
-                                : m.highlight 
-                                ? '1.5px solid rgba(103, 6, 38, 0.35)' 
+                              border: formData.modelId === m.id
+                                ? '1.5px solid var(--rb-primary)'
                                 : '1px solid var(--rb-border)',
-                              background: formData.modelId === m.id 
-                                ? 'rgba(103, 6, 38, 0.08)' 
-                                : m.highlight
-                                ? 'rgba(103, 6, 38, 0.04)'
+                              background: formData.modelId === m.id
+                                ? 'rgba(103, 6, 38, 0.08)'
                                 : 'var(--rb-surface-cream)',
-                              color: formData.modelId === m.id || m.highlight
-                                ? 'var(--rb-primary)' 
+                              color: formData.modelId === m.id
+                                ? 'var(--rb-primary)'
                                 : 'var(--rb-text)',
                               borderRadius: '14px',
                               padding: '3px 10px',
                               fontSize: '11px',
-                              fontWeight: formData.modelId === m.id || m.highlight ? 700 : 500,
+                              fontWeight: formData.modelId === m.id ? 700 : 500,
                               cursor: 'pointer',
                               transition: 'all 0.15s ease',
                             }}
@@ -715,9 +710,6 @@ export function Providers() {
                             {m.label}
                           </button>
                         ))}
-                      </div>
-                      <div style={{ fontSize: '11px', color: 'var(--rb-text-muted)', marginTop: '6px', lineHeight: 1.4 }}>
-                        * <strong>ARI Paraphraser (1.5B)</strong> is our new custom fine-tuned model with deep multi-paragraph coherence and long-context fluency. Pull it via <code>ollama run ari-paraphraser-1.5b</code> or get it from <a href="https://huggingface.co/sriyuth/ari-paraphraser-1.5b" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--rb-primary)', textDecoration: 'underline' }}>Hugging Face</a>.
                       </div>
                     </div>
                   )}
@@ -1024,12 +1016,12 @@ export function Providers() {
                     </div>
                   </div>
 
-                  {/* Local Ollama & In-House ARI Card - Full Width Spotlight */}
+                  {/* Local Ollama Card */}
                   <div
                     style={{
                       gridColumn: '1 / -1',
                       background: 'var(--rb-surface-cream)',
-                      border: '2px solid rgba(103, 6, 38, 0.3)',
+                      border: '1px solid var(--rb-border)',
                       borderRadius: '14px',
                       padding: '22px 24px',
                       display: 'flex',
@@ -1037,35 +1029,32 @@ export function Providers() {
                       gap: '16px',
                       position: 'relative',
                       overflow: 'hidden',
-                      boxShadow: '0 4px 16px rgba(103, 6, 38, 0.06)',
                     }}
                   >
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 800, fontSize: '16px', color: 'var(--rb-text)' }}>💻 Local AI: Ollama & In-House ARI Paraphraser</span>
-                          <span style={{ fontSize: '10px', fontWeight: 800, padding: '3px 8px', borderRadius: '4px', background: 'var(--rb-primary)', color: '#ffffff', letterSpacing: '0.04em' }}>OUR IN-HOUSE MODEL</span>
+                          <span style={{ fontWeight: 800, fontSize: '16px', color: 'var(--rb-text)' }}>💻 Local AI: Ollama</span>
                           <span className="provider-tag-purple">100% Private Offline</span>
                         </div>
                         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                           <a
-                            href="https://huggingface.co/sriyuth/ari-paraphraser-1.5b"
+                            href="https://ollama.ai"
                             target="_blank"
                             rel="noopener noreferrer"
                             style={{
                               fontSize: '12px',
                               fontWeight: 600,
-                              color: 'var(--rb-primary)',
+                              color: 'var(--rb-text-secondary)',
                               textDecoration: 'none',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '4px',
-                              background: 'rgba(103, 6, 38, 0.08)',
                               padding: '4px 10px',
                               borderRadius: '6px',
                             }}
                           >
-                            🤗 Hugging Face (1.5B) <ExternalLink size={12} />
+                            Ollama Docs <ExternalLink size={12} />
                           </a>
                           <button
                             onClick={() => {
@@ -1088,11 +1077,11 @@ export function Providers() {
                         </div>
                       </div>
                       <p style={{ fontSize: '13px', color: 'var(--rb-text-secondary)', lineHeight: 1.5, margin: '0 0 16px', maxWidth: '880px' }}>
-                        Run RewriteBot completely offline with zero subscription fees, zero rate limits, and 100% air-gapped data privacy. Run our official custom-trained <strong>ARI Paraphraser (1.5B)</strong> for rich long-context multi-paragraph rewriting, or the ultra-lite 135M version.
+                        Run RewriteBot completely offline with zero subscription fees, zero rate limits, and 100% air-gapped data privacy using any open-weights model in Ollama (such as Llama 3.2, Qwen 2.5, or Mistral).
                       </p>
 
-                      <div className="responsive-grid-2" style={{ gap: '16px', marginBottom: '14px' }}>
-                        {/* Step 1: Run Ollama & ARI */}
+                      <div className="responsive-grid-2" style={{ gap: '16px' }}>
+                        {/* Step 1: Run Ollama */}
                         <div style={{ background: 'var(--rb-surface)', padding: '14px 16px', borderRadius: '10px', border: '1px solid var(--rb-border)' }}>
                           <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--rb-text)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <span>1️⃣ Install & Run Local Model</span>
@@ -1100,12 +1089,12 @@ export function Providers() {
                           <ol style={{ fontSize: '12px', color: 'var(--rb-text-muted)', paddingLeft: '16px', margin: 0, lineHeight: 1.6 }}>
                             <li>Download & install Ollama from <a href="https://ollama.ai" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--rb-primary)', fontWeight: 600 }}>ollama.ai</a></li>
                             <li>
-                              Launch our official 1.5B model in PowerShell / Terminal:
+                              Pull and run a model in PowerShell / Terminal:
                               <div style={{ background: 'var(--rb-surface-cream)', padding: '6px 10px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '12px', fontWeight: 600, color: 'var(--rb-primary)', margin: '4px 0 6px', border: '1px solid var(--rb-border)' }}>
-                                ollama run ari-paraphraser-1.5b
+                                ollama run llama3.2
                               </div>
                             </li>
-                            <li><strong>Local Web App:</strong> Set Base URL to <code>http://localhost:11434/v1</code> (Model: <code>ari-paraphraser-1.5b</code>).</li>
+                            <li><strong>Local Web App:</strong> Set Base URL to <code>http://localhost:11434/v1</code> (Model: <code>llama3.2</code>).</li>
                           </ol>
                         </div>
 
@@ -1134,31 +1123,6 @@ export function Providers() {
                               📋 Copy the generated <code>https://&lt;random-id&gt;.trycloudflare.com</code> URL and paste it in Base URL with <code>/v1</code> (e.g. <code>https://xyz.trycloudflare.com/v1</code>).
                             </div>
                           </div>
-                        </div>
-                      </div>
-
-                      {/* Model Card Quick Info */}
-                      <div style={{ background: 'var(--rb-surface)', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--rb-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-                        <div style={{ fontSize: '12px', color: 'var(--rb-text-secondary)', lineHeight: 1.4 }}>
-                          ⚡ <strong>ARI Paraphraser (1.5B) Specs:</strong> ~1.8 GB RAM footprint • Solves multi-paragraph attention drift • Deep sentence & clause restructure • <a href="https://huggingface.co/sriyuth/ari-paraphraser-1.5b" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--rb-primary)', fontWeight: 600 }}>Hugging Face Model</a>.
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                          <a
-                            href="https://ollama.ai"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{
-                              fontSize: '11.5px',
-                              fontWeight: 600,
-                              color: 'var(--rb-text-secondary)',
-                              textDecoration: 'none',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '3px',
-                            }}
-                          >
-                            Ollama Docs <ExternalLink size={11} />
-                          </a>
                         </div>
                       </div>
                     </div>

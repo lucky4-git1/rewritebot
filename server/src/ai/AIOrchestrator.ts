@@ -64,14 +64,14 @@ export class AIOrchestrator {
   }
 
   /**
-   * Detect whether a resolved provider is a local/CPU model (Ollama, LM Studio, Ari)
+   * Detect whether a resolved provider is a local/CPU model (Ollama, LM Studio)
    */
-  private isLocalOrAriProvider(provider: IAIProvider, modelId?: string): boolean {
+  private isLocalProvider(provider: IAIProvider): boolean {
     const providerBaseUrl = (provider as any).baseUrl as string | undefined;
     return Boolean(
       provider.type === 'ollama' ||
+      provider.type === 'lmstudio' ||
       provider.name.toLowerCase().includes('ollama') ||
-      (modelId && modelId.toLowerCase().includes('ari')) ||
       (providerBaseUrl && (providerBaseUrl.includes('localhost') || providerBaseUrl.includes('trycloudflare.com')))
     );
   }
@@ -132,23 +132,22 @@ export class AIOrchestrator {
       );
     }
 
-    const isLocalOrAri = this.isLocalOrAriProvider(provider, request.modelId);
+    const isLocal = this.isLocalProvider(provider);
 
     // Build authoritative system prompt and clean user prompt
-    // For local/Ari models, use the specialized compact prompt format they were fine-tuned on (saves 15-20s of prompt evaluation on CPU)
-    const systemPrompt = request.systemPrompt || (isLocalOrAri ? this.promptEngine.buildAriSystemPrompt() : this.promptEngine.buildSystemPrompt(request));
+    const systemPrompt = request.systemPrompt || this.promptEngine.buildSystemPrompt(request);
     // If the request already has systemPrompt specified, request.text contains the clean user input
-    const userPrompt = request.systemPrompt ? request.text : (isLocalOrAri ? this.promptEngine.buildAriUserPrompt(request) : this.promptEngine.buildUserPrompt(request));
+    const userPrompt = request.systemPrompt ? request.text : this.promptEngine.buildUserPrompt(request);
     
     diag?.log('PROMPT_BUILT', {
       systemPromptLength: systemPrompt.length,
       userPromptLength: userPrompt.length,
       mode: request.mode,
       synonymLevel: request.synonymLevel,
-      isLocalOrAri,
+      isLocal,
     });
 
-    logger.info(`Generating with provider: ${provider.name}, model: ${request.modelId} (localOrAri: ${isLocalOrAri})`);
+    logger.info(`Generating with provider: ${provider.name}, model: ${request.modelId} (local: ${isLocal})`);
 
     try {
       // Measure latency
@@ -187,7 +186,7 @@ export class AIOrchestrator {
       const isParaphraseOrHumanize = request.mode !== 'shorten' && request.mode !== 'expand' && request.mode !== ('grammar' as any);
       const isToolOperation = !!request.systemPrompt;
 
-      if (!isLocalOrAri && isParaphraseOrHumanize && !isToolOperation && request.text) {
+      if (!isLocal && isParaphraseOrHumanize && !isToolOperation && request.text) {
         // Step 1: Linguistic & Semantic Evaluation of Candidate 1
         const cand1 = this.evaluateCandidate(request.text, response, request.mode);
 
@@ -329,7 +328,7 @@ export class AIOrchestrator {
 
       // Step 3A: Deterministic Anti-AI Post-Processor (strictly cloud paraphrase/humanize; preserves facts)
       let postSanitizedText = selectedText;
-      if (!isLocalOrAri && isParaphraseOrHumanize && !isToolOperation && request.text) {
+      if (!isLocal && isParaphraseOrHumanize && !isToolOperation && request.text) {
         const postProcessed = postProcessHumanizeText(postSanitizedText, {
           mode: request.mode,
           customInstruction: request.customInstruction,
@@ -406,9 +405,9 @@ export class AIOrchestrator {
       );
     }
 
-    const isLocalOrAri = this.isLocalOrAriProvider(provider, request.modelId);
+    const isLocal = this.isLocalProvider(provider);
     const shouldUseVerifiedPipeline =
-      !isLocalOrAri &&
+      !isLocal &&
       !request.systemPrompt &&
       request.mode !== 'shorten' &&
       request.mode !== 'expand' &&
@@ -447,9 +446,9 @@ export class AIOrchestrator {
       }
     }
 
-    // Direct streaming path preserved for local/Ari models (prevents CPU timeout & preserves token speed)
-    const systemPrompt = request.systemPrompt || (isLocalOrAri ? this.promptEngine.buildAriSystemPrompt() : this.promptEngine.buildSystemPrompt(request));
-    const userPrompt = request.systemPrompt ? request.text : (isLocalOrAri ? this.promptEngine.buildAriUserPrompt(request) : this.promptEngine.buildUserPrompt(request));
+    // Direct streaming path preserved for local models (prevents CPU timeout & preserves token speed)
+    const systemPrompt = request.systemPrompt || this.promptEngine.buildSystemPrompt(request);
+    const userPrompt = request.systemPrompt ? request.text : this.promptEngine.buildUserPrompt(request);
 
     logger.info(`Streaming with provider: ${provider.name}, model: ${request.modelId}`);
 
