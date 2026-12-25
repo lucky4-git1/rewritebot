@@ -7,7 +7,6 @@ import {
 import { useThemeStore } from '../stores/themeStore';
 import { LandingNavbar } from '../components/landing/LandingNavbar';
 import { LandingFooter } from '../components/landing/LandingFooter';
-import { AmbientWordsBackground } from '../components/landing/AmbientWordsBackground';
 import { CinematicHero } from '../components/landing/CinematicHero';
 import { InteractiveProductDemo } from '../components/landing/InteractiveProductDemo';
 import { StickyScrollStory } from '../components/landing/StickyScrollStory';
@@ -32,9 +31,6 @@ export function Landing() {
         transition: 'background-color 0.25s ease, color 0.25s ease',
       }}
     >
-      {/* 0. AMBIENT WORDS GENERATIVE BACKGROUND (WORDS IN MOTION) */}
-      <AmbientWordsBackground isDark={isDark} />
-
       {/* 1. STICKY FROSTED NAVIGATION */}
       <LandingNavbar isDark={isDark} />
 
