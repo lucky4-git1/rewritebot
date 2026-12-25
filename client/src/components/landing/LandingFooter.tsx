@@ -2,7 +2,6 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { UIHubFooter, type FooterColumn } from '@/components/ui/ui-hub-footer';
-import { ThemeToggle } from '../ThemeToggle';
 
 interface LandingFooterProps {
   isDark?: boolean;
@@ -68,19 +67,6 @@ export const LandingFooter: React.FC<LandingFooterProps> = () => {
         { label: 'Zero Data Logging', href: '#faq' },
         { label: 'Self-Hostable', href: '#faq' },
       ]}
-      actionsSlot={
-        <ThemeToggle
-          showLabel
-          style={{
-            color: 'rgba(221, 230, 255, 0.85)',
-            background: 'rgba(12, 18, 40, 0.55)',
-            borderColor: 'rgba(186, 204, 245, 0.22)',
-            borderRadius: '999px',
-            fontSize: '12px',
-            padding: '5px 12px',
-          }}
-        />
-      }
     />
   );
 };
