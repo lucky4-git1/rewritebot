@@ -1632,12 +1632,53 @@ a:hover svg.lucide-arrow-up-right {
   background: #e27293;
 }
 
+.hero-split-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+  align-items: center;
+  width: 100%;
+}
+
+.hero-left-col {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.hero-cta-row {
+  justify-content: center;
+}
+
+@media (min-width: 960px) {
+  .hero-split-grid {
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+    gap: clamp(28px, 4vw, 52px);
+  }
+
+  .hero-left-col {
+    text-align: left;
+    align-items: flex-start;
+  }
+
+  .hero-cta-row {
+    justify-content: flex-start;
+  }
+}
+
 .typewriter-stage-shell {
   position: relative;
   width: 100%;
-  max-width: 660px;
+  max-width: 470px;
   margin: 0 auto;
-  padding-top: clamp(256px, 41vw, 298px);
+  padding-top: clamp(222px, 50vw, 242px);
+}
+
+@media (min-width: 960px) {
+  .typewriter-stage-shell {
+    padding-top: clamp(214px, 23vw, 242px);
+  }
 }
 
 .typewriter-deck {
@@ -1649,10 +1690,10 @@ a:hover svg.lucide-arrow-up-right {
 
 .typewriter-paper-slot {
   position: absolute;
-  left: 15.5%;
-  right: 15.5%;
+  left: 14.5%;
+  right: 14.5%;
   bottom: 83.2%;
-  height: clamp(250px, 40vw, 290px);
+  height: clamp(214px, 48vw, 234px);
   overflow: hidden;
   z-index: 2;
   pointer-events: none;
@@ -1661,20 +1702,26 @@ a:hover svg.lucide-arrow-up-right {
   justify-content: center;
 }
 
+@media (min-width: 960px) {
+  .typewriter-paper-slot {
+    height: clamp(208px, 22vw, 234px);
+  }
+}
+
 .typewriter-paper-sheet {
   width: 100%;
-  min-height: 86%;
+  min-height: 84%;
   background: #fffdf8;
   color: #251f20;
   border: 1px solid #dfd6c7;
   border-bottom: none;
   border-radius: 6px 6px 0 0;
-  padding: clamp(14px, 2.5vw, 22px) clamp(14px, 3vw, 24px) clamp(18px, 3vw, 26px);
+  padding: 12px 14px 16px;
   box-shadow:
-    0 -8px 28px rgba(37, 31, 32, 0.14),
-    inset 0 -16px 24px -12px rgba(37, 31, 32, 0.16);
-  background-image: linear-gradient(to bottom, transparent 27px, rgba(103, 6, 38, 0.045) 28px);
-  background-size: 100% 28px;
+    0 -8px 24px rgba(37, 31, 32, 0.14),
+    inset 0 -14px 20px -12px rgba(37, 31, 32, 0.16);
+  background-image: linear-gradient(to bottom, transparent 25px, rgba(103, 6, 38, 0.045) 26px);
+  background-size: 100% 26px;
   pointer-events: auto;
   will-change: transform, opacity;
   transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
