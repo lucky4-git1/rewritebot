@@ -2,90 +2,69 @@ import React, { useState } from 'react';
 import { Check, X, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
+type ComparisonCategory = 'All' | 'Writing Engine' | 'Models & Privacy' | 'Cost';
+
 interface ComparisonRow {
-  category: string;
+  category: Exclude<ComparisonCategory, 'All'>;
   feature: string;
   description: string;
   traditional: string;
-  traditionalHas: boolean;
   rewriteBot: string;
-  rewriteBotHas: boolean;
 }
 
 const COMPARISON_DATA: ComparisonRow[] = [
   {
-    category: 'Architecture',
-    feature: 'AI Model Freedom',
-    description: 'Select frontier reasoning models for prose nuance',
-    traditional: 'Closed legacy model (Black-box)',
-    traditionalHas: false,
-    rewriteBot: 'Claude 3.5 Sonnet, GPT-4o, Llama 3.3 70B, Gemini 1.5',
-    rewriteBotHas: true,
+    category: 'Writing Engine',
+    feature: 'Clause-level restructuring',
+    description: 'Rearranges sentence hierarchy and flow instead of swapping isolated synonyms.',
+    traditional: 'Word-level synonym substitution',
+    rewriteBot: 'Syntactic clause inversion & cadence control',
   },
   {
-    category: 'Freedom',
-    feature: 'Subscription Pricing',
-    description: 'Annual software licensing and paywalls',
-    traditional: '$99.95/year recurring subscription',
-    traditionalHas: false,
-    rewriteBot: '100% Free & Open-Source ($0 subscription forever)',
-    rewriteBotHas: true,
-  },
-  {
-    category: 'Intelligence',
-    feature: 'Clause Inversion & Restructuring',
-    description: 'Rearranges sentence hierarchy rather than isolated words',
-    traditional: 'Shallow word-level synonym patchwriting',
-    traditionalHas: false,
-    rewriteBot: 'Deep Syntactic Clause Inversion & Voice Alternation',
-    rewriteBotHas: true,
-  },
-  {
-    category: 'Privacy',
-    feature: 'Data Sovereignty & Local Models',
-    description: 'Air-gapped operation without transmitting drafts to cloud',
-    traditional: 'No (User drafts saved on cloud servers)',
-    traditionalHas: false,
-    rewriteBot: '100% Private with Local Ollama integration',
-    rewriteBotHas: true,
-  },
-  {
-    category: 'Control',
-    feature: 'Glossary Term Freeze',
-    description: 'Lock technical jargon and trademark terms verbatim',
+    category: 'Writing Engine',
+    feature: 'Term & citation lock',
+    description: 'Protects technical terms, formulas, and legal or brand names verbatim.',
     traditional: 'Capped or locked behind paid tiers',
-    traditionalHas: false,
-    rewriteBot: 'Unlimited Glossary Freeze included free',
-    rewriteBotHas: true,
+    rewriteBot: 'Unlimited Freeze Words included free',
   },
   {
-    category: 'Integrity',
-    feature: 'Dual Originality & Human Content Audit',
-    description: 'Statistical burstiness scoring and plagiarism check',
-    traditional: 'Separate paid tool / basic scanning',
-    traditionalHas: false,
-    rewriteBot: 'Dual Originality % + Human Content % with Auto-Humanize',
-    rewriteBotHas: true,
+    category: 'Writing Engine',
+    feature: 'Originality & human score',
+    description: 'Measures burstiness, AI phrasing triggers, and originality with 1-click fixes.',
+    traditional: 'Separate paid tool or basic scan',
+    rewriteBot: 'Built-in Guard audit + Auto-Humanize',
   },
   {
-    category: 'Compliance',
-    feature: 'Official PDF Audit Certificate',
-    description: 'Downloadable compliance document for academic review',
-    traditional: 'None or limited per month',
-    traditionalHas: false,
-    rewriteBot: 'Client-side PDF compliance certificate with seal',
-    rewriteBotHas: true,
+    category: 'Models & Privacy',
+    feature: 'Built-in free tier + BYOK',
+    description: 'Start immediately without setup or connect any frontier API key you already own.',
+    traditional: 'Single closed black-box model',
+    rewriteBot: 'Free Llama 3.3 70B (25/day) + OpenAI, Claude, Groq, Gemini',
   },
   {
-    category: 'Workflow',
-    feature: 'Multi-Pane Mode Comparison',
-    description: 'Generate and review multiple modes simultaneously',
-    traditional: 'Single output pane',
-    traditionalHas: false,
-    rewriteBot: 'Concurrent 2-4 mode split view comparison',
-    rewriteBotHas: true,
+    category: 'Models & Privacy',
+    feature: 'Local offline privacy',
+    description: 'Keep sensitive research and internal drafts completely on your own workstation.',
+    traditional: 'Cloud upload required for all drafts',
+    rewriteBot: '100% local Ollama execution supported',
+  },
+  {
+    category: 'Models & Privacy',
+    feature: 'Multi-mode & writing toolkit',
+    description: 'Compare modes side-by-side alongside grammar, summarization, and translation.',
+    traditional: 'Single output pane & restricted modes',
+    rewriteBot: '9 modes, split compare & full AI toolkit',
+  },
+  {
+    category: 'Cost',
+    feature: 'Platform subscription fee',
+    description: 'Recurring annual fees required to unlock full-length rewrites and modes.',
+    traditional: '$99.95 / year recurring lock-in',
+    rewriteBot: '$0.00 / forever (Free tier + BYOK)',
   },
 ];
+
+const CATEGORIES: ComparisonCategory[] = ['All', 'Writing Engine', 'Models & Privacy', 'Cost'];
 
 interface ComparisonMatrixProps {
   isDark?: boolean;
@@ -93,57 +72,117 @@ interface ComparisonMatrixProps {
 
 export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ isDark = false }) => {
   const navigate = useNavigate();
+  const [selectedCategory, setSelectedCategory] = useState<ComparisonCategory>('All');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  const visibleRows =
+    selectedCategory === 'All'
+      ? COMPARISON_DATA
+      : COMPARISON_DATA.filter((row) => row.category === selectedCategory);
 
   return (
     <section
       id="compare"
       style={{
-        padding: 'clamp(36px, 5vw, 50px) 16px',
+        padding: 'clamp(44px, 6vw, 68px) 16px',
         maxWidth: '1240px',
         margin: '0 auto',
       }}
     >
-      {/* Editorial Section Header: Centered Layout */}
-      <div style={{ maxWidth: '820px', margin: '0 auto 40px', textAlign: 'center' }}>
-        <div className="editorial-eyebrow-badge" style={{ marginBottom: '16px' }}>
-          <span>FACTUAL ARCHITECTURAL AUDIT</span>
+      {/* Header + Filter Controls */}
+      <div
+        style={{
+          maxWidth: '780px',
+          margin: '0 auto 32px',
+          textAlign: 'center',
+        }}
+      >
+        <div className="editorial-eyebrow-badge" style={{ marginBottom: '14px' }}>
+          <span>ARCHITECTURAL COMPARISON</span>
         </div>
         <h2
           className="editorial-headline"
           style={{
-            fontSize: 'clamp(32px, 4.5vw, 50px)',
+            fontSize: 'clamp(30px, 4.3vw, 46px)',
             fontWeight: 700,
-            lineHeight: 1.1,
             color: 'var(--rb-text)',
-            margin: '0 auto 14px',
-            letterSpacing: '-0.02em',
+            margin: '0 auto 12px',
           }}
         >
-          Why writers are switching to RewriteBot.
+          Why writers switch to RewriteBot.
         </h2>
         <p
           style={{
-            fontSize: '16.5px',
+            fontSize: '16px',
             color: 'var(--rb-text-secondary)',
-            lineHeight: 1.65,
-            margin: '0 auto',
-            maxWidth: '640px',
+            lineHeight: 1.6,
+            margin: '0 auto 24px',
+            maxWidth: '600px',
           }}
         >
-          An honest, factual breakdown of architectural capabilities. No artificial lock-in, no synthetic paywalls, and no proprietary hostage taking.
+          Compare real writing capability, model ownership, and cost—with zero artificial word caps or subscription paywalls.
         </p>
+
+        {/* Category Filter Tabs */}
+        <div
+          style={{
+            display: 'inline-flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: '6px',
+            padding: '5px',
+            borderRadius: '10px',
+            background: 'var(--rb-surface-cream)',
+            border: '1px solid var(--rb-border)',
+          }}
+        >
+          {CATEGORIES.map((category) => {
+            const active = selectedCategory === category;
+            return (
+              <button
+                key={category}
+                onClick={() => setSelectedCategory(category)}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: '7px',
+                  border: 'none',
+                  fontSize: '12.5px',
+                  fontWeight: active ? 700 : 500,
+                  cursor: 'pointer',
+                  background: active
+                    ? isDark
+                      ? 'var(--rb-accent)'
+                      : 'var(--rb-primary)'
+                    : 'transparent',
+                  color: active ? (isDark ? '#171314' : '#ffffff') : 'var(--rb-text-secondary)',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {category}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Desktop Editorial Table directly on canvas (Hidden on mobile) */}
-      <div className="hide-on-mobile" style={{ borderTop: '1px solid var(--rb-border)', overflowX: 'auto' }}>
-        {/* Table Column Headers */}
+      {/* Desktop Highlighted Two-Column Ledger */}
+      <div
+        className="hide-on-mobile"
+        style={{
+          borderRadius: '14px',
+          border: '1px solid var(--rb-border)',
+          background: 'var(--rb-surface)',
+          overflow: 'hidden',
+          boxShadow: 'var(--rb-shadow-sm)',
+        }}
+      >
+        {/* Table Column Header */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'minmax(240px, 2.2fr) minmax(170px, 1.4fr) minmax(200px, 1.6fr)',
-            padding: '16px 0',
+            gridTemplateColumns: 'minmax(240px, 2fr) minmax(180px, 1.3fr) minmax(220px, 1.7fr)',
             borderBottom: '1px solid var(--rb-border)',
+            background: 'var(--rb-surface-cream)',
             fontSize: '11px',
             fontWeight: 700,
             color: 'var(--rb-text-muted)',
@@ -151,180 +190,202 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ isDark = fal
             textTransform: 'uppercase',
           }}
         >
-          <span>Capability & Architecture</span>
-          <span>Traditional Paywalled Tools</span>
-          <span style={{ color: '#BAD797' }}>RewriteBot Studio</span>
+          <div style={{ padding: '16px 20px' }}>Capability</div>
+          <div style={{ padding: '16px 20px', borderLeft: '1px solid var(--rb-border-light)' }}>
+            Typical Paraphrasers
+          </div>
+          <div
+            style={{
+              padding: '16px 20px',
+              borderLeft: '1px solid var(--rb-border-light)',
+              background: isDark ? 'rgba(186, 215, 151, 0.08)' : 'rgba(103, 6, 38, 0.04)',
+              color: isDark ? '#BAD797' : '#670626',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <span>RewriteBot Studio</span>
+            <span
+              style={{
+                fontSize: '10px',
+                padding: '2px 7px',
+                borderRadius: '999px',
+                background: isDark ? '#BAD797' : '#670626',
+                color: isDark ? '#171314' : '#ffffff',
+                fontWeight: 700,
+              }}
+            >
+              Free + BYOK
+            </span>
+          </div>
         </div>
 
-        {/* Comparison Rows */}
-        <div>
-          {COMPARISON_DATA.map((row, idx) => {
-            const isHovered = hoveredIdx === idx;
-            return (
-              <div
-                key={idx}
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onMouseLeave={() => setHoveredIdx(null)}
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(240px, 2.2fr) minmax(170px, 1.4fr) minmax(200px, 1.6fr)',
-                  padding: '18px 8px',
-                  borderBottom: '1px solid var(--rb-border-light)',
-                  background: isHovered
-                    ? isDark
-                      ? 'rgba(255, 255, 255, 0.02)'
-                      : 'rgba(103, 6, 38, 0.02)'
-                    : 'transparent',
-                  alignItems: 'center',
-                  transition: 'background 0.15s ease',
-                  fontSize: '13.5px',
-                }}
-              >
-                {/* Feature Name & Description */}
-                <div>
-                  <div style={{ fontWeight: 600, color: 'var(--rb-text)' }}>{row.feature}</div>
-                  <div style={{ fontSize: '12px', color: 'var(--rb-text-muted)', marginTop: '2px' }}>
-                    {row.description}
-                  </div>
+        {/* Rows */}
+        {visibleRows.map((row, idx) => {
+          const isHovered = hoveredIdx === idx;
+          return (
+            <div
+              key={row.feature}
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(240px, 2fr) minmax(180px, 1.3fr) minmax(220px, 1.7fr)',
+                borderBottom: idx < visibleRows.length - 1 ? '1px solid var(--rb-border-light)' : 'none',
+                background: isHovered
+                  ? isDark
+                    ? 'rgba(255, 255, 255, 0.02)'
+                    : 'rgba(103, 6, 38, 0.02)'
+                  : 'transparent',
+                transition: 'background 0.15s ease',
+              }}
+            >
+              <div style={{ padding: '16px 20px' }}>
+                <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--rb-text)' }}>
+                  {row.feature}
                 </div>
-
-                {/* Traditional Tools column */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--rb-text-secondary)', paddingRight: '12px' }}>
-                  <X size={14} color="#b91c1c" style={{ flexShrink: 0 }} />
-                  <span style={{ fontSize: '13px' }}>{row.traditional}</span>
-                </div>
-
-                {/* RewriteBot column */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    fontWeight: 600,
-                    color: isDark ? '#BAD797' : '#2d5a1e',
-                  }}
-                >
-                  <Check size={14} color="#BAD797" style={{ flexShrink: 0 }} />
-                  <span style={{ fontSize: '13px' }}>{row.rewriteBot}</span>
+                <div style={{ fontSize: '12.5px', color: 'var(--rb-text-muted)', marginTop: '3px', lineHeight: 1.45 }}>
+                  {row.description}
                 </div>
               </div>
-            );
-          })}
-        </div>
+
+              <div
+                style={{
+                  padding: '16px 20px',
+                  borderLeft: '1px solid var(--rb-border-light)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  color: 'var(--rb-text-secondary)',
+                  fontSize: '13px',
+                }}
+              >
+                <X size={14} color="#b91c1c" style={{ flexShrink: 0 }} />
+                <span>{row.traditional}</span>
+              </div>
+
+              <div
+                style={{
+                  padding: '16px 20px',
+                  borderLeft: '1px solid var(--rb-border-light)',
+                  background: isDark ? 'rgba(186, 215, 151, 0.05)' : 'rgba(103, 6, 38, 0.025)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  color: isDark ? '#BAD797' : '#14532d',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                }}
+              >
+                <Check size={15} color={isDark ? '#BAD797' : '#15803d'} style={{ flexShrink: 0 }} />
+                <span>{row.rewriteBot}</span>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Mobile Responsive Comparison Cards (Visible only on mobile) */}
-      <div className="show-on-mobile-block" style={{ display: 'none', borderTop: '1px solid var(--rb-border)', paddingTop: '16px' }}>
+      {/* Mobile Cards */}
+      <div className="show-on-mobile-block" style={{ display: 'none' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {COMPARISON_DATA.map((row, idx) => (
+          {visibleRows.map((row) => (
             <div
-              key={idx}
+              key={row.feature}
               style={{
-                padding: '16px 14px',
-                borderRadius: '10px',
+                padding: '16px',
+                borderRadius: '12px',
                 background: 'var(--rb-surface)',
                 border: '1px solid var(--rb-border)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '12px',
+                gap: '10px',
               }}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '4px' }}>
-                  <span style={{ fontWeight: 700, fontSize: '14.5px', color: 'var(--rb-text)' }}>{row.feature}</span>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <span style={{ fontWeight: 700, fontSize: '14.5px', color: 'var(--rb-text)' }}>
+                    {row.feature}
+                  </span>
                   <span
                     style={{
                       fontSize: '10px',
                       fontWeight: 700,
-                      color: '#BAD797',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      background: isDark ? 'rgba(186, 215, 151, 0.15)' : 'rgba(103, 6, 38, 0.06)',
-                      padding: '2px 6px',
-                      borderRadius: '4px',
+                      color: isDark ? '#BAD797' : '#670626',
+                      background: isDark ? 'rgba(186, 215, 151, 0.14)' : 'rgba(103, 6, 38, 0.08)',
+                      padding: '2px 7px',
+                      borderRadius: '999px',
                       whiteSpace: 'nowrap',
                     }}
                   >
                     {row.category}
                   </span>
                 </div>
-                <p style={{ fontSize: '12px', color: 'var(--rb-text-muted)', margin: 0, lineHeight: 1.5 }}>
+                <p style={{ fontSize: '12.5px', color: 'var(--rb-text-muted)', margin: '4px 0 0', lineHeight: 1.45 }}>
                   {row.description}
                 </p>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {/* Traditional Paywalled */}
-                <div
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: '6px',
-                    background: isDark ? 'rgba(239, 68, 68, 0.08)' : '#fef2f2',
-                    border: '1px solid rgba(239, 68, 68, 0.2)',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '8px',
-                    fontSize: '12px',
-                    color: 'var(--rb-text-secondary)',
-                  }}
-                >
-                  <X size={14} color="#b91c1c" style={{ flexShrink: 0, marginTop: '2px' }} />
-                  <div>
-                    <strong style={{ color: '#b91c1c', display: 'block', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Traditional Paywalls
-                    </strong>
-                    <span>{row.traditional}</span>
-                  </div>
-                </div>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  background: isDark ? 'rgba(239, 68, 68, 0.08)' : '#fef2f2',
+                  border: '1px solid rgba(239, 68, 68, 0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '12px',
+                  color: 'var(--rb-text-secondary)',
+                }}
+              >
+                <X size={14} color="#b91c1c" style={{ flexShrink: 0 }} />
+                <span>{row.traditional}</span>
+              </div>
 
-                {/* RewriteBot Studio */}
-                <div
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: '6px',
-                    background: isDark ? 'rgba(186, 215, 151, 0.12)' : '#f0fdf4',
-                    border: isDark ? '1px solid rgba(186, 215, 151, 0.25)' : '1px solid #bbf7d0',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '8px',
-                    fontSize: '12.5px',
-                    color: isDark ? '#BAD797' : '#15803d',
-                    fontWeight: 600,
-                  }}
-                >
-                  <Check size={14} color="#BAD797" style={{ flexShrink: 0, marginTop: '2px' }} />
-                  <div>
-                    <strong style={{ color: isDark ? '#BAD797' : '#15803d', display: 'block', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      RewriteBot Studio
-                    </strong>
-                    <span>{row.rewriteBot}</span>
-                  </div>
-                </div>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  background: isDark ? 'rgba(186, 215, 151, 0.1)' : '#f0fdf4',
+                  border: isDark ? '1px solid rgba(186, 215, 151, 0.25)' : '1px solid #bbf7d0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  fontSize: '12.5px',
+                  color: isDark ? '#BAD797' : '#14532d',
+                  fontWeight: 600,
+                }}
+              >
+                <Check size={14} color={isDark ? '#BAD797' : '#15803d'} style={{ flexShrink: 0 }} />
+                <span>{row.rewriteBot}</span>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* 3-Year Cost Summary Bar */}
+      {/* Bottom 3-Year Cost & Launch Callout */}
       <div
         style={{
-          padding: '20px 8px',
-          borderTop: '1px solid var(--rb-border)',
+          marginTop: '18px',
+          padding: '18px 22px',
+          borderRadius: '12px',
+          border: '1px solid var(--rb-border)',
+          background: 'var(--rb-surface-cream)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: '14px',
-          marginTop: '16px',
         }}
       >
         <div>
-          <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--rb-text)' }}>
-            Total 3-Year Cost Over Time:
+          <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--rb-text)' }}>
+            3-Year Platform Cost: <span style={{ color: isDark ? '#BAD797' : '#15803d' }}>$0.00</span> vs. $299.85
           </div>
-          <div style={{ fontSize: '12.5px', color: 'var(--rb-text-secondary)', marginTop: '2px' }}>
-            Traditional Subscriptions: <strong>$299.85</strong> • RewriteBot: <strong>$0.00</strong> subscription fees
+          <div style={{ fontSize: '13px', color: 'var(--rb-text-secondary)', marginTop: '2px' }}>
+            Start immediately with 25 daily free rewrites on Llama 3.3 70B, or connect your own key / local Ollama.
           </div>
         </div>
 
@@ -334,7 +395,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ isDark = fal
             display: 'inline-flex',
             alignItems: 'center',
             gap: '6px',
-            padding: '9px 20px',
+            padding: '10px 20px',
             borderRadius: '8px',
             border: '1px solid rgba(247, 243, 235, 0.15)',
             background: '#670626',
@@ -342,13 +403,13 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ isDark = fal
             fontSize: '13px',
             fontWeight: 600,
             cursor: 'pointer',
-            boxShadow: '0 4px 14px rgba(103, 6, 38, 0.35)',
-            transition: 'all 0.15s ease',
+            boxShadow: '0 4px 14px rgba(103, 6, 38, 0.3)',
+            transition: 'background 0.15s ease',
           }}
           onMouseEnter={(e) => (e.currentTarget.style.background = '#52041e')}
           onMouseLeave={(e) => (e.currentTarget.style.background = '#670626')}
         >
-          <span>Launch Free Studio</span>
+          <span>Launch Studio Free</span>
           <ArrowRight size={14} color="#BAD797" />
         </button>
       </div>

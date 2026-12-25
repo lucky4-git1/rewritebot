@@ -8,7 +8,6 @@ import { useThemeStore } from '../stores/themeStore';
 import { LandingNavbar } from '../components/landing/LandingNavbar';
 import { LandingFooter } from '../components/landing/LandingFooter';
 import { CinematicHero } from '../components/landing/CinematicHero';
-import { InteractiveProductDemo } from '../components/landing/InteractiveProductDemo';
 import { StickyScrollStory } from '../components/landing/StickyScrollStory';
 import { ComparisonMatrix } from '../components/landing/ComparisonMatrix';
 import { EditorialFeatureStory } from '../components/landing/EditorialFeatureStory';
@@ -37,49 +36,7 @@ export function Landing() {
       {/* 2. CINEMATIC 100VH EDITORIAL HERO WITH LIVING REWRITE SLATE */}
       <CinematicHero isDark={isDark} />
 
-      {/* 3. PRODUCT DEMO — FULL INTERACTIVE STUDIO */}
-      <section
-        id="demo"
-        style={{
-          position: 'relative',
-          padding: 'clamp(36px, 5vw, 48px) 16px 44px',
-          maxWidth: '1240px',
-          margin: '0 auto',
-          zIndex: 1,
-        }}
-      >
-        <div style={{ maxWidth: '820px', margin: '0 auto 36px', textAlign: 'center' }}>
-
-          <h2
-            className="editorial-headline"
-            style={{
-              fontSize: 'clamp(30px, 4.2vw, 48px)',
-              fontWeight: 700,
-              margin: '0 0 12px',
-              color: 'var(--rb-text)',
-              letterSpacing: '-0.025em',
-            }}
-          >
-            Experience authentic clause restructuring.
-          </h2>
-
-          <p
-            style={{
-              fontSize: '16px',
-              color: 'var(--rb-text-secondary)',
-              lineHeight: 1.6,
-              margin: '0 auto',
-              maxWidth: '640px',
-            }}
-          >
-            Click any highlighted word to test instant synonym swapping, or toggle between Standard, Academic, Creative, and Humanize modes.
-          </p>
-        </div>
-
-        <InteractiveProductDemo isDark={isDark} />
-      </section>
-
-      {/* 4. SCROLL-DRIVEN STICKY STORY (STEP-BY-STEP SYNTAX) */}
+      {/* 3. INTERACTIVE 4-STAGE CLAUSE ENGINE */}
       <StickyScrollStory isDark={isDark} />
 
       {/* 5. EDITORIAL COMPARISON MATRIX (VS TRADITIONAL TOOLS) */}

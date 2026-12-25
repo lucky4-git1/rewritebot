@@ -288,7 +288,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
           </button>
 
           <a
-            href="#demo"
+            href="#engine"
             className="hero-cta-btn-secondary"
             style={{
               display: 'inline-flex',
@@ -704,7 +704,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
         }}
       >
         <a
-          href="#demo"
+          href="#engine"
           style={{
             display: 'inline-flex',
             flexDirection: 'column',

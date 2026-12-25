@@ -1,67 +1,111 @@
 import React, { useState } from 'react';
-import { ArrowRight, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
-interface TransformationStage {
-  step: number;
-  label: string;
-  badge: string;
-  badgeColor: string;
-  sentence: string;
-  highlightWords: string[];
-  explanation: string;
-  syntaxShift: string;
+type SegmentType = 'plain' | 'structure' | 'lexical' | 'anchor';
+
+interface AnnotatedSegment {
+  text: string;
+  type: SegmentType;
 }
 
-const STAGES: TransformationStage[] = [
+interface EngineStage {
+  step: number;
+  label: string;
+  tag: string;
+  tagColor: string;
+  shortDesc: string;
+  segments: AnnotatedSegment[];
+  syntaxShift: string;
+  meaningLock: string;
+  humanScore: string;
+}
+
+const ORIGINAL_DRAFT =
+  'The results were not very good because the sample size was too small and we did not have enough time.';
+
+const STAGES: EngineStage[] = [
   {
     step: 1,
-    label: 'Raw Input Draft',
-    badge: 'Original Unpolished Text',
-    badgeColor: 'var(--rb-text-muted)',
-    sentence: 'The results were not very good because the sample size was too small and we did not have enough time.',
-    highlightWords: [],
-    explanation: 'Passive, repetitive vocabulary with informal cadence and weak grammatical construction.',
-    syntaxShift: 'Base sentence with two trailing dependent conjunction clauses ("because...", "and we did not...")',
+    label: 'Parse & Lock Meaning',
+    tag: 'Meaning Anchor',
+    tagColor: '#3b82f6',
+    shortDesc: 'Identifies causal claims and locks key facts before any edits.',
+    segments: [
+      { text: 'The ', type: 'plain' },
+      { text: 'results', type: 'anchor' },
+      { text: ' were not very good because the ', type: 'plain' },
+      { text: 'sample size', type: 'anchor' },
+      { text: ' was too small and we did not have enough ', type: 'plain' },
+      { text: 'time', type: 'anchor' },
+      { text: '.', type: 'plain' },
+    ],
+    syntaxShift:
+      'Maps cause-and-effect links across two trailing clauses so factual relationships cannot invert during rewriting.',
+    meaningLock: '100%',
+    humanScore: '64%',
   },
   {
     step: 2,
-    label: 'Deep Syntactic Inversion',
-    badge: 'Clause Restructuring',
-    badgeColor: '#ef4444',
-    sentence: 'Because the sample size was constrained and time was strictly limited, the experimental results failed to achieve significance.',
-    highlightWords: ['Because the sample size was constrained', 'and time was strictly limited,'],
-    explanation: 'Inverts dependent causal clauses to the beginning of the sentence to give commanding academic emphasis to the findings.',
-    syntaxShift: 'Subordinate clause relocated to sentence head; core claim shifted to independent clause.',
+    label: 'Invert Clause Hierarchy',
+    tag: 'Structural Move',
+    tagColor: '#ef4444',
+    shortDesc: 'Promotes subordinate causes to the front and reshapes syntax.',
+    segments: [
+      { text: 'Because the ', type: 'structure' },
+      { text: 'sample size', type: 'anchor' },
+      { text: ' was limited and ', type: 'structure' },
+      { text: 'time', type: 'anchor' },
+      { text: ' ran short, ', type: 'structure' },
+      { text: 'the experimental ', type: 'plain' },
+      { text: 'results', type: 'anchor' },
+      { text: ' fell short of significance.', type: 'plain' },
+    ],
+    syntaxShift:
+      'Relocates the causal clauses ahead of the main claim, breaking robotic subject-verb-because symmetry.',
+    meaningLock: '100%',
+    humanScore: '81%',
   },
   {
     step: 3,
-    label: 'Vocabulary & Nuance Calibration',
-    badge: 'Lexical Refinement',
-    badgeColor: '#f59e0b',
-    sentence: 'Owing to constrained sample sizes and restrictive project timelines, the empirical findings lacked statistical significance.',
-    highlightWords: ['Owing to', 'restrictive project timelines,', 'empirical findings', 'lacked statistical significance.'],
-    explanation: 'Substitutes ambiguous conversational phrasing with precise domain terminology without sounding artificial.',
-    syntaxShift: 'Syntactic relations preserved while elevating vocabulary register to peer-reviewed standard.',
+    label: 'Calibrate Vocabulary',
+    tag: 'Lexical Swap',
+    tagColor: '#d97706',
+    shortDesc: 'Replaces vague filler with domain-fit wording.',
+    segments: [
+      { text: 'Due to ', type: 'lexical' },
+      { text: 'constrained ', type: 'lexical' },
+      { text: 'sample sizes', type: 'anchor' },
+      { text: ' and ', type: 'plain' },
+      { text: 'tight project timelines', type: 'lexical' },
+      { text: ', ', type: 'plain' },
+      { text: 'our empirical findings', type: 'lexical' },
+      { text: ' lacked statistical significance.', type: 'plain' },
+    ],
+    syntaxShift:
+      'Upgrades informal phrasing ("not very good", "too small") without injecting thesaurus clichés.',
+    meaningLock: '100%',
+    humanScore: '91%',
   },
   {
     step: 4,
-    label: 'Cadence & Tone Optimization',
-    badge: 'Rhythm & Voice',
-    badgeColor: '#60a5fa',
-    sentence: 'Constrained sample sizes and stringent time limitations fundamentally restricted the statistical significance of the empirical findings.',
-    highlightWords: ['fundamentally restricted'],
-    explanation: 'Balances syllable count, rhythmic stress, and eliminates clunky prepositional stacking for effortless readability.',
-    syntaxShift: 'Streamlined into an active nominal subject construction for maximum executive punch.',
-  },
-  {
-    step: 5,
-    label: 'Verified Final Rewrite',
-    badge: '99% Original • 98% Human',
-    badgeColor: '#059669',
-    sentence: 'Constrained sample sizes and stringent timelines fundamentally curtailed the statistical validity of the empirical findings.',
-    highlightWords: ['curtailed', 'statistical validity'],
-    explanation: 'Ready for publication. Completely free of Turnitin AI detector watermarks with zero meaning loss.',
-    syntaxShift: 'Certified transformation: zero synonym patchwriting, authentic human cadences throughout.',
+    label: 'Vary Cadence & Polish',
+    tag: 'Natural Rhythm',
+    tagColor: '#059669',
+    shortDesc: 'Tunes sentence pacing for crisp, human-sounding prose.',
+    segments: [
+      { text: 'Small ', type: 'plain' },
+      { text: 'sample sizes', type: 'anchor' },
+      { text: ' and ', type: 'plain' },
+      { text: 'strict deadlines', type: 'lexical' },
+      { text: ' left the ', type: 'structure' },
+      { text: 'findings', type: 'anchor' },
+      { text: ' without enough statistical weight.', type: 'plain' },
+    ],
+    syntaxShift:
+      'Tightens nominal clauses into direct, natural phrasing with zero predictable AI transition markers.',
+    meaningLock: '100%',
+    humanScore: '98%',
   },
 ];
 
@@ -70,281 +114,427 @@ interface StickyScrollStoryProps {
 }
 
 export const StickyScrollStory: React.FC<StickyScrollStoryProps> = ({ isDark = false }) => {
-  const [activeStep, setActiveStep] = useState<number>(1);
+  const navigate = useNavigate();
+  const [activeStep, setActiveStep] = useState<number>(2);
   const currentStage = STAGES.find((s) => s.step === activeStep) || STAGES[0];
+
+  const getSegmentStyle = (type: SegmentType): React.CSSProperties => {
+    if (type === 'structure') {
+      return {
+        background: isDark ? 'rgba(239, 68, 68, 0.16)' : 'rgba(239, 68, 68, 0.1)',
+        borderBottom: '2px solid rgba(239, 68, 68, 0.65)',
+        borderRadius: '3px',
+        padding: '1px 3px',
+      };
+    }
+    if (type === 'lexical') {
+      return {
+        background: isDark ? 'rgba(245, 158, 11, 0.16)' : 'rgba(245, 158, 11, 0.14)',
+        borderBottom: '2px solid rgba(245, 158, 11, 0.7)',
+        borderRadius: '3px',
+        padding: '1px 3px',
+      };
+    }
+    if (type === 'anchor') {
+      return {
+        background: isDark ? 'rgba(59, 130, 246, 0.16)' : 'rgba(59, 130, 246, 0.1)',
+        borderBottom: '2px solid rgba(59, 130, 246, 0.6)',
+        borderRadius: '3px',
+        padding: '1px 3px',
+      };
+    }
+    return {};
+  };
 
   return (
     <section
+      id="engine"
       style={{
-        padding: 'clamp(36px, 5vw, 50px) 16px',
+        padding: 'clamp(44px, 6vw, 68px) 16px',
         maxWidth: '1240px',
         margin: '0 auto',
       }}
     >
-      <div className="editorial-sticky-grid">
-        {/* Left Column: Editorial Philosophy & Interactive Steps */}
+      {/* Top Section Header */}
+      <div
+        className="editorial-asymmetric-header"
+        style={{
+          borderBottom: '1px solid var(--rb-border)',
+          paddingBottom: '24px',
+          marginBottom: '32px',
+        }}
+      >
         <div>
-          <div className="editorial-eyebrow-badge" style={{ marginBottom: '18px' }}>
+          <div className="editorial-eyebrow-badge" style={{ marginBottom: '14px' }}>
             <span>HOW THE ENGINE THINKS</span>
           </div>
-
           <h2
             className="editorial-headline"
             style={{
-              fontSize: 'clamp(32px, 4vw, 50px)',
+              fontSize: 'clamp(30px, 4.2vw, 46px)',
               fontWeight: 700,
               color: 'var(--rb-text)',
-              margin: '0 0 20px',
+              margin: 0,
+              maxWidth: '580px',
             }}
           >
-            Rewrite without losing what you meant.
+            Rewrite structure, not just isolated words.
           </h2>
-
-          <p
-            style={{
-              fontSize: '17px',
-              lineHeight: 1.65,
-              color: 'var(--rb-text-secondary)',
-              margin: '0 0 36px',
-              maxWidth: '520px',
-            }}
-          >
-            Legacy rephrasers perform shallow word substitution that sounds robotic and triggers AI detectors.
-            RewriteBot parses grammatical hierarchy, relocates clauses, and recalibrates cadence step-by-step.
-          </p>
-
-          {/* Interactive Step Navigator */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {STAGES.map((stage) => {
-              const isActive = activeStep === stage.step;
-              return (
-                <button
-                  key={stage.step}
-                  onClick={() => setActiveStep(stage.step)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '14px 18px',
-                    borderRadius: '10px',
-                    border: isActive
-                      ? isDark
-                        ? '1.5px solid var(--rb-accent)'
-                        : '1.5px solid var(--rb-primary)'
-                      : '1px solid var(--rb-border)',
-                    background: isActive ? 'var(--rb-surface)' : 'transparent',
-                    color: 'var(--rb-text)',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-                    boxShadow: isActive ? 'var(--rb-shadow-sm)' : 'none',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span
-                      style={{
-                        width: '26px',
-                        height: '26px',
-                        borderRadius: '50%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        background: isActive
-                          ? isDark
-                            ? 'var(--rb-accent)'
-                            : 'var(--rb-primary)'
-                          : 'var(--rb-surface-cream)',
-                        color: isActive
-                          ? isDark
-                            ? '#171314'
-                            : '#ffffff'
-                          : 'var(--rb-text-muted)',
-                      }}
-                    >
-                      {stage.step}
-                    </span>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: isActive ? 700 : 500 }}>
-                        {stage.label}
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--rb-text-muted)' }}>
-                        {stage.badge}
-                      </div>
-                    </div>
-                  </div>
-
-                  <ChevronRight
-                    size={16}
-                    color={isActive ? (isDark ? 'var(--rb-accent)' : 'var(--rb-primary)') : 'var(--rb-text-muted)'}
-                    style={{
-                      transform: isActive ? 'translateX(2px)' : 'none',
-                      transition: 'transform 0.15s ease',
-                    }}
-                  />
-                </button>
-              );
-            })}
-          </div>
         </div>
 
-        {/* Right Column: Morphing Transformation Canvas */}
+        <p
+          style={{
+            fontSize: '15.5px',
+            lineHeight: 1.65,
+            color: 'var(--rb-text-secondary)',
+            margin: 0,
+            maxWidth: '480px',
+          }}
+        >
+          Shallow paraphrasers swap random synonyms and break tone. Step through how RewriteBot parses meaning, inverts clauses, and calibrates rhythm in four passes.
+        </p>
+      </div>
+
+      {/* 2-Column Editorial Workbench */}
+      <div className="editorial-sticky-grid">
+        {/* Left: Interactive 4-Stage Stepper */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {STAGES.map((stage) => {
+            const isActive = activeStep === stage.step;
+            return (
+              <button
+                key={stage.step}
+                onClick={() => setActiveStep(stage.step)}
+                style={{
+                  position: 'relative',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '14px',
+                  padding: '16px 18px',
+                  borderRadius: '12px',
+                  border: isActive
+                    ? isDark
+                      ? '1.5px solid var(--rb-accent)'
+                      : '1.5px solid var(--rb-primary)'
+                    : '1px solid var(--rb-border)',
+                  background: isActive ? 'var(--rb-surface)' : 'transparent',
+                  color: 'var(--rb-text)',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  boxShadow: isActive ? 'var(--rb-shadow-sm)' : 'none',
+                  transition: 'all 0.2s cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
+                <span
+                  style={{
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    flexShrink: 0,
+                    marginTop: '1px',
+                    background: isActive
+                      ? isDark
+                        ? 'var(--rb-accent)'
+                        : 'var(--rb-primary)'
+                      : 'var(--rb-surface-cream)',
+                    color: isActive ? (isDark ? '#171314' : '#ffffff') : 'var(--rb-text-muted)',
+                    border: isActive ? 'none' : '1px solid var(--rb-border)',
+                  }}
+                >
+                  0{stage.step}
+                </span>
+
+                <div style={{ flex: 1 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      marginBottom: '4px',
+                    }}
+                  >
+                    <span style={{ fontSize: '14.5px', fontWeight: isActive ? 700 : 600 }}>
+                      {stage.label}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: '999px',
+                        color: stage.tagColor,
+                        background: isDark ? 'rgba(255, 255, 255, 0.05)' : 'var(--rb-surface-cream)',
+                        border: '1px solid var(--rb-border)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {stage.tag}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '13px', color: 'var(--rb-text-secondary)', lineHeight: 1.5 }}>
+                    {stage.shortDesc}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Right: Annotated Transformation Workbench */}
         <div
           style={{
-            position: 'relative',
             background: 'var(--rb-surface)',
-            borderRadius: '12px',
+            borderRadius: '14px',
             border: '1px solid var(--rb-border)',
             boxShadow: 'var(--rb-shadow-sm)',
-            padding: 'clamp(20px, 4vw, 36px)',
+            overflow: 'hidden',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
-            minHeight: '400px',
-            transition: 'all 0.25s ease',
           }}
         >
-          <div>
-            {/* Top Stage Indicator */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: '20px',
-                borderBottom: '1px solid var(--rb-border)',
-                paddingBottom: '14px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: isDark ? 'var(--rb-accent)' : 'var(--rb-primary)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.6px',
-                  }}
-                >
-                  Stage 0{currentStage.step} of 05
-                </span>
-                <span
-                  style={{
-                    fontSize: '11.5px',
-                    padding: '2px 8px',
-                    borderRadius: '4px',
-                    background: 'var(--rb-surface-cream)',
-                    color: currentStage.badgeColor,
-                    fontWeight: 600,
-                    border: '1px solid var(--rb-border)',
-                  }}
-                >
-                  {currentStage.badge}
-                </span>
-              </div>
-
-              {/* Step dots */}
-              <div style={{ display: 'flex', gap: '5px' }}>
-                {STAGES.map((s) => (
-                  <span
-                    key={s.step}
-                    onClick={() => setActiveStep(s.step)}
-                    style={{
-                      width: '7px',
-                      height: '7px',
-                      borderRadius: '50%',
-                      background: s.step === activeStep ? (isDark ? 'var(--rb-accent)' : 'var(--rb-primary)') : 'var(--rb-border)',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                    }}
-                  />
-                ))}
-              </div>
+          {/* Workbench Top Bar */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '14px 20px',
+              borderBottom: '1px solid var(--rb-border)',
+              background: 'var(--rb-surface-cream)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span
+                style={{
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: isDark ? 'var(--rb-accent)' : 'var(--rb-primary)',
+                }}
+              >
+                Pass 0{currentStage.step} / 04
+              </span>
+              <span style={{ color: 'var(--rb-border)' }}>|</span>
+              <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--rb-text)' }}>
+                {currentStage.label}
+              </span>
             </div>
 
-            {/* Transformed Sentence */}
-            <div
-              className="font-serif"
-              style={{
-                fontSize: 'clamp(17px, 2.5vw, 22px)',
-                lineHeight: 1.65,
-                color: 'var(--rb-text)',
-                margin: '20px 0',
-                minHeight: '80px',
-              }}
-            >
-              "{currentStage.sentence}"
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                onClick={() => setActiveStep((prev) => (prev > 1 ? prev - 1 : STAGES.length))}
+                aria-label="Previous pass"
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--rb-border)',
+                  background: 'var(--rb-surface)',
+                  color: 'var(--rb-text)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <ArrowLeft size={13} />
+              </button>
+              <button
+                onClick={() => setActiveStep((prev) => (prev < STAGES.length ? prev + 1 : 1))}
+                aria-label="Next pass"
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--rb-border)',
+                  background: 'var(--rb-surface)',
+                  color: 'var(--rb-text)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <ArrowRight size={13} />
+              </button>
             </div>
+          </div>
 
-            {/* Syntax Breakdown Blueprint */}
+          <div style={{ padding: 'clamp(18px, 3vw, 26px)' }}>
+            {/* Pinned Original Draft Ribbon */}
             <div
               style={{
-                padding: '14px 16px',
+                padding: '10px 14px',
                 borderRadius: '8px',
                 background: 'var(--rb-surface-cream)',
                 border: '1px solid var(--rb-border)',
-                marginBottom: '16px',
+                marginBottom: '20px',
               }}
             >
               <div
                 style={{
-                  fontSize: '11px',
+                  fontSize: '10.5px',
                   fontWeight: 700,
                   color: 'var(--rb-text-muted)',
                   textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
-                  marginBottom: '6px',
+                  letterSpacing: '0.06em',
+                  marginBottom: '4px',
                 }}
               >
-                Syntactic Blueprint:
+                Original Input
               </div>
-              <div style={{ fontSize: '13px', color: 'var(--rb-text)', lineHeight: 1.5 }}>
-                {currentStage.syntaxShift}
+              <div
+                style={{
+                  fontSize: '13px',
+                  color: 'var(--rb-text-muted)',
+                  lineHeight: 1.5,
+                  textDecoration: activeStep > 1 ? 'line-through' : 'none',
+                }}
+              >
+                {ORIGINAL_DRAFT}
               </div>
             </div>
 
-            {/* Explanation Note */}
-            <p style={{ fontSize: '13.5px', color: 'var(--rb-text-secondary)', lineHeight: 1.6, margin: 0 }}>
-              {currentStage.explanation}
-            </p>
-          </div>
+            {/* Live Annotated Rewrite Output */}
+            <div style={{ marginBottom: '20px' }}>
+              <div
+                style={{
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  color: isDark ? 'var(--rb-accent)' : 'var(--rb-primary)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  marginBottom: '8px',
+                }}
+              >
+                Rewritten Output
+              </div>
+              <div
+                className="font-serif"
+                style={{
+                  fontSize: 'clamp(18px, 2.3vw, 22px)',
+                  lineHeight: 1.65,
+                  color: 'var(--rb-text)',
+                  minHeight: '74px',
+                }}
+              >
+                "
+                {currentStage.segments.map((seg, idx) => (
+                  <span key={idx} style={getSegmentStyle(seg.type)}>
+                    {seg.text}
+                  </span>
+                ))}
+                "
+              </div>
+            </div>
 
-          {/* Bottom Next Step Trigger */}
-          <div
-            style={{
-              paddingTop: '20px',
-              marginTop: '24px',
-              borderTop: '1px solid var(--rb-border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <span style={{ fontSize: '12.5px', color: 'var(--rb-text-muted)' }}>
-              Interactive syntactic engine simulation
-            </span>
-
-            <button
-              onClick={() => setActiveStep((prev) => (prev < 5 ? prev + 1 : 1))}
+            {/* 3-Color Diff Legend */}
+            <div
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 14px',
-                borderRadius: '6px',
-                border: 'none',
-                background: isDark ? 'var(--rb-accent)' : 'var(--rb-primary)',
-                color: isDark ? '#171314' : '#ffffff',
-                fontSize: '12.5px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '14px',
+                paddingBottom: '18px',
+                marginBottom: '18px',
+                borderBottom: '1px solid var(--rb-border-light)',
+                fontSize: '11.5px',
+                color: 'var(--rb-text-secondary)',
               }}
             >
-              <span>{activeStep < 5 ? 'Next Stage' : 'Restart Cycle'}</span>
-              <ArrowRight size={13} />
-            </button>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#ef4444' }} />
+                Structural Move
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#f59e0b' }} />
+                Lexical Choice
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#3b82f6' }} />
+                Locked Meaning
+              </span>
+            </div>
+
+            {/* Explanation + Metrics */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+              }}
+            >
+              <p style={{ fontSize: '13.5px', color: 'var(--rb-text-secondary)', lineHeight: 1.6, margin: 0 }}>
+                {currentStage.syntaxShift}
+              </p>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                  paddingTop: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      padding: '4px 10px',
+                      borderRadius: '6px',
+                      background: 'var(--rb-surface-cream)',
+                      border: '1px solid var(--rb-border)',
+                      color: 'var(--rb-text)',
+                    }}
+                  >
+                    Meaning Lock: {currentStage.meaningLock}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      padding: '4px 10px',
+                      borderRadius: '6px',
+                      background: 'var(--rb-surface-cream)',
+                      border: '1px solid var(--rb-border)',
+                      color: isDark ? '#BAD797' : '#15803d',
+                    }}
+                  >
+                    Human Cadence: {currentStage.humanScore}
+                  </span>
+                </div>
+
+                <button
+                  onClick={() => navigate('/app')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '8px 14px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    background: isDark ? 'var(--rb-accent)' : 'var(--rb-primary)',
+                    color: isDark ? '#171314' : '#ffffff',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Sparkles size={13} />
+                  <span>Try in Studio</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

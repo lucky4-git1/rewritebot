@@ -52,7 +52,7 @@ export const LandingFooter: React.FC<LandingFooterProps> = () => {
               Product
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13.5px' }}>
-              <a href="#demo" style={{ color: 'var(--rb-text-secondary)', textDecoration: 'none' }}>Interactive Demo</a>
+              <a href="#engine" style={{ color: 'var(--rb-text-secondary)', textDecoration: 'none' }}>How It Works</a>
               <a href="#features" style={{ color: 'var(--rb-text-secondary)', textDecoration: 'none' }}>Features Bento</a>
               <a href="#compare" style={{ color: 'var(--rb-text-secondary)', textDecoration: 'none' }}>Why RewriteBot</a>
               <a href="#models" style={{ color: 'var(--rb-text-secondary)', textDecoration: 'none' }}>Supported Models</a>

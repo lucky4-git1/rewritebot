@@ -73,12 +73,12 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ isDark = false }) 
             }}
           >
             <a
-              href="#demo"
+              href="#engine"
               style={{ color: 'inherit', textDecoration: 'none', transition: 'color 0.15s ease' }}
               onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--rb-primary)')}
               onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--rb-text-secondary)')}
             >
-              Interactive Demo
+              How It Works
             </a>
             <a
               href="#compare"
@@ -232,7 +232,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ isDark = false }) 
           }}
         >
           <a
-            href="#demo"
+            href="#engine"
             onClick={() => setMobileMenuOpen(false)}
             style={{
               color: 'var(--rb-text)',
@@ -243,7 +243,7 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ isDark = false }) 
               borderRadius: '6px',
             }}
           >
-            Interactive Demo
+            How It Works
           </a>
           <a
             href="#compare"
