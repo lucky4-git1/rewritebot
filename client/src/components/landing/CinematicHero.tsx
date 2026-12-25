@@ -1,37 +1,40 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  Sparkles,
   Check,
   Copy,
   ShieldCheck,
   ChevronRight,
+  RotateCcw,
 } from 'lucide-react';
 
 interface CinematicHeroProps {
   isDark?: boolean;
 }
 
+interface RewriteToken {
+  text: string;
+  type: 'changed' | 'unchanged' | 'structural';
+  synonyms?: string[];
+}
+
 interface RewriteMode {
   id: 'standard' | 'academic' | 'executive' | 'creative';
   label: string;
   sourceText: string;
-  rewrittenTokens: Array<{
-    text: string;
-    type: 'changed' | 'unchanged' | 'structural';
-    synonyms?: string[];
-  }>;
+  rewrittenTokens: RewriteToken[];
   meaningScore: number;
   aiDetectionRisk: string;
   readabilityShift: string;
 }
 
-const MODES: Record<string, RewriteMode> = {
+const MODES: Record<'standard' | 'academic' | 'executive' | 'creative', RewriteMode> = {
   standard: {
     id: 'standard',
     label: 'Standard',
-    sourceText: 'Because the research team was small and our time was limited, the results were not very good.',
+    sourceText:
+      'Because the research team was small and our time was limited, the results were not very good.',
     rewrittenTokens: [
       { text: 'Constrained', type: 'structural' },
       { text: ' by a ', type: 'unchanged' },
@@ -52,7 +55,8 @@ const MODES: Record<string, RewriteMode> = {
   academic: {
     id: 'academic',
     label: 'Academic',
-    sourceText: 'Because the research team was small and our time was limited, the results were not very good.',
+    sourceText:
+      'Because the research team was small and our time was limited, the results were not very good.',
     rewrittenTokens: [
       { text: 'Owing to', type: 'structural' },
       { text: ' constrained ', type: 'changed', synonyms: ['restricted', 'limited', 'modest'] },
@@ -74,7 +78,8 @@ const MODES: Record<string, RewriteMode> = {
   executive: {
     id: 'executive',
     label: 'Executive',
-    sourceText: 'Because the research team was small and our time was limited, the results were not very good.',
+    sourceText:
+      'Because the research team was small and our time was limited, the results were not very good.',
     rewrittenTokens: [
       { text: 'Strict', type: 'changed', synonyms: ['Rigid', 'Tight', 'Aggressive'] },
       { text: ' milestone deadlines and ', type: 'unchanged' },
@@ -93,7 +98,8 @@ const MODES: Record<string, RewriteMode> = {
   creative: {
     id: 'creative',
     label: 'Creative',
-    sourceText: 'Because the research team was small and our time was limited, the results were not very good.',
+    sourceText:
+      'Because the research team was small and our time was limited, the results were not very good.',
     rewrittenTokens: [
       { text: 'Working against the clock', type: 'structural' },
       { text: ' with ', type: 'unchanged' },
@@ -121,34 +127,134 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
   const navigate = useNavigate();
   const [activeWordIdx, setActiveWordIdx] = useState<number>(0);
   const [currentMode, setCurrentMode] = useState<'standard' | 'academic' | 'executive' | 'creative'>('standard');
-  const [isAnimating, setIsAnimating] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [hoveredSynonym, setHoveredSynonym] = useState<string[] | null>(null);
+  const [assetError, setAssetError] = useState<boolean>(false);
+
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const activeModeData = MODES[currentMode];
+  const fullOutputText = useMemo(
+    () => activeModeData.rewrittenTokens.map((t) => t.text).join(''),
+    [activeModeData]
+  );
+
+  // Typewriter sheet animation state
+  const [paperRaised, setPaperRaised] = useState<boolean>(prefersReducedMotion);
+  const [typedCount, setTypedCount] = useState<number>(
+    prefersReducedMotion ? fullOutputText.length : 0
+  );
+  const [runNonce, setRunNonce] = useState<number>(0);
+  const timersRef = useRef<number[]>([]);
+
+  const clearAllTimers = () => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+      window.clearInterval(id);
+    }
+    timersRef.current = [];
+  };
 
   // Rotating Word in Headline
   useEffect(() => {
-    const timer = setInterval(() => {
+    const timer = window.setInterval(() => {
       setActiveWordIdx((prev) => (prev + 1) % WORDS_TO_ROTATE.length);
     }, 2800);
-    return () => clearInterval(timer);
+    return () => window.clearInterval(timer);
   }, []);
 
+  // Paper feed + character-by-character typing loop
+  useEffect(() => {
+    clearAllTimers();
+    setHoveredSynonym(null);
+
+    if (prefersReducedMotion) {
+      setPaperRaised(true);
+      setTypedCount(fullOutputText.length);
+      return;
+    }
+
+    setPaperRaised(false);
+    setTypedCount(0);
+
+    const feedTimer = window.setTimeout(() => {
+      setPaperRaised(true);
+    }, 60);
+    timersRef.current.push(feedTimer);
+
+    const startTypingTimer = window.setTimeout(() => {
+      let count = 0;
+      const interval = window.setInterval(() => {
+        count += 1;
+        setTypedCount(count);
+        if (count >= fullOutputText.length) {
+          window.clearInterval(interval);
+        }
+      }, 24);
+      timersRef.current.push(interval);
+    }, 520);
+    timersRef.current.push(startTypingTimer);
+
+    return () => {
+      clearAllTimers();
+    };
+  }, [currentMode, runNonce, fullOutputText, prefersReducedMotion]);
+
   const handleModeSwitch = (modeId: 'standard' | 'academic' | 'executive' | 'creative') => {
-    if (modeId === currentMode) return;
-    setIsAnimating(true);
+    if (modeId === currentMode) {
+      setRunNonce((n) => n + 1);
+      return;
+    }
     setCurrentMode(modeId);
-    setTimeout(() => setIsAnimating(false), 300);
   };
 
-  const activeModeData = MODES[currentMode];
-  const activeWord = WORDS_TO_ROTATE[activeWordIdx];
+  const handleReplay = () => {
+    setRunNonce((n) => n + 1);
+  };
 
   const handleCopy = () => {
-    const fullText = activeModeData.rewrittenTokens.map((t) => t.text).join('');
-    navigator.clipboard?.writeText(fullText);
+    navigator.clipboard?.writeText(fullOutputText);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    window.setTimeout(() => setCopied(false), 2000);
   };
+
+  const activeWord = WORDS_TO_ROTATE[activeWordIdx];
+  const typingProgress = fullOutputText.length > 0 ? Math.min(1, typedCount / fullOutputText.length) : 1;
+  const isTyping = !prefersReducedMotion && typedCount < fullOutputText.length;
+
+  // Paper rises smoothly from hidden inside platen -> peeking -> fully fed as lines type
+  const sheetTranslateY = prefersReducedMotion
+    ? 0
+    : !paperRaised
+      ? 104
+      : Math.max(0, Math.round(16 * (1 - typingProgress)));
+
+  // Keypress micro-jiggle only while typing
+  const deckBounceY = isTyping && typedCount % 2 === 1 ? 0.8 : 0;
+
+  // Slice rewrittenTokens cleanly up to `typedCount` characters
+  const visibleTokens = useMemo(() => {
+    let remaining = typedCount;
+    const result: Array<RewriteToken & { visibleText: string; isComplete: boolean }> = [];
+    for (const token of activeModeData.rewrittenTokens) {
+      if (remaining <= 0) break;
+      if (remaining >= token.text.length) {
+        result.push({ ...token, visibleText: token.text, isComplete: true });
+        remaining -= token.text.length;
+      } else {
+        result.push({
+          ...token,
+          visibleText: token.text.slice(0, remaining),
+          isComplete: false,
+        });
+        remaining = 0;
+      }
+    }
+    return result;
+  }, [activeModeData, typedCount]);
 
   return (
     <section
@@ -158,7 +264,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
-        padding: 'clamp(32px, 5vw, 64px) 18px clamp(40px, 6vw, 72px)',
+        padding: 'clamp(28px, 4.5vw, 56px) 18px clamp(36px, 5vw, 64px)',
         maxWidth: '1240px',
         margin: '0 auto',
         zIndex: 1,
@@ -182,21 +288,21 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
         }}
       />
 
-      {/* TOP: Brand Eyebrow with Live Status Dot */}
+      {/* TOP: Eyebrow Badge */}
       <div
         style={{
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
-          marginBottom: '20px',
+          marginBottom: '18px',
         }}
       >
-        <div className="editorial-eyebrow-badge" style={{ marginBottom: '22px' }}>
+        <div className="editorial-eyebrow-badge">
           <span>SYNTACTIC INVERSION ENGINE • V2.4 • ZERO TURNITIN FLAGS</span>
         </div>
       </div>
 
-      {/* CENTER: Grand Kinetic Headline */}
+      {/* CENTER: Headline & CTAs */}
       <div
         style={{
           textAlign: 'center',
@@ -207,9 +313,9 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
         <h1
           className="editorial-headline"
           style={{
-            fontSize: 'clamp(36px, 5.8vw, 76px)',
+            fontSize: 'clamp(36px, 5.6vw, 74px)',
             fontWeight: 700,
-            lineHeight: 1.05,
+            lineHeight: 1.06,
             color: 'var(--rb-text)',
             margin: '0 0 16px',
             letterSpacing: '-0.03em',
@@ -233,11 +339,11 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
 
         <p
           style={{
-            fontSize: 'clamp(16px, 1.8vw, 19px)',
+            fontSize: 'clamp(15.5px, 1.8vw, 18.5px)',
             lineHeight: 1.6,
             color: 'var(--rb-text-secondary)',
-            maxWidth: '680px',
-            margin: '0 auto 28px',
+            maxWidth: '660px',
+            margin: '0 auto 26px',
           }}
         >
           RewriteBot transforms rough sentences through deep clause restructuring and cadence tuning.
@@ -252,7 +358,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
             justifyContent: 'center',
             flexWrap: 'wrap',
             gap: '14px',
-            marginBottom: '36px',
+            marginBottom: '26px',
             width: '100%',
           }}
         >
@@ -313,385 +419,363 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
         </div>
       </div>
 
-      {/* THE CENTERPIECE: LIVING INTERACTIVE REWRITE SLATE */}
+      {/* MODE CONTROLS & TELEMETRY STRIP ABOVE TYPEWRITER */}
       <div
-        className="editorial-card-lift"
         style={{
           width: '100%',
-          maxWidth: '920px',
-          margin: '0 auto',
-          borderRadius: '18px',
+          maxWidth: '720px',
+          margin: '0 auto 14px',
+          padding: '10px 14px',
+          borderRadius: '14px',
           background: 'var(--rb-surface)',
           border: '1px solid var(--rb-border)',
-          boxShadow: isDark
-            ? '0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.05)'
-            : '0 24px 60px rgba(37, 31, 32, 0.08), 0 2px 6px rgba(37, 31, 32, 0.04)',
-          overflow: 'hidden',
-          transition: 'all 0.25s ease',
+          boxShadow: 'var(--rb-shadow-sm)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px',
         }}
       >
-        {/* Slate Mode Header Bar */}
-        <div
-          style={{
-            padding: '12px 18px',
-            borderBottom: '1px solid var(--rb-border)',
-            background: isDark ? 'rgba(23, 19, 20, 0.7)' : 'var(--rb-surface-cream)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px',
-          }}
-        >
-          {/* Mode Switcher Tabs */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                color: 'var(--rb-text-muted)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-                marginRight: '6px',
-              }}
-            >
-              Mode:
-            </span>
-
-            {(['standard', 'academic', 'executive', 'creative'] as const).map((modeId) => {
-              const isActive = currentMode === modeId;
-              return (
-                <button
-                  key={modeId}
-                  onClick={() => handleModeSwitch(modeId)}
-                  style={{
-                    padding: '6px 14px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    fontSize: '12.5px',
-                    fontWeight: isActive ? 700 : 500,
-                    cursor: 'pointer',
-                    background: isActive ? (isDark ? '#380d19' : '#670626') : 'transparent',
-                    color: isActive ? '#FAF6EF' : 'var(--rb-text-secondary)',
-                    boxShadow: isActive ? '0 2px 8px rgba(103, 6, 38, 0.25)' : 'none',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  {MODES[modeId].label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Slate Telemetry Pills */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                padding: '3px 9px',
-                borderRadius: '9999px',
-                background: isDark ? 'rgba(186, 215, 151, 0.15)' : '#f2f8eb',
-                color: isDark ? '#BAD797' : '#6e8d4a',
-                border: '1px solid rgba(186, 215, 151, 0.4)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
-            >
-              <Check size={11} /> {activeModeData.meaningScore}% Meaning Preserved
-            </span>
-
-            <span
-              className="hide-on-mobile"
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                padding: '3px 9px',
-                borderRadius: '9999px',
-                background: 'var(--rb-surface)',
-                color: 'var(--rb-text-muted)',
-                border: '1px solid var(--rb-border)',
-              }}
-            >
-              {activeModeData.readabilityShift}
-            </span>
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+          {(['standard', 'academic', 'executive', 'creative'] as const).map((modeId) => {
+            const isActive = currentMode === modeId;
+            return (
+              <button
+                key={modeId}
+                onClick={() => handleModeSwitch(modeId)}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  fontSize: '12.5px',
+                  fontWeight: isActive ? 700 : 500,
+                  cursor: 'pointer',
+                  background: isActive ? (isDark ? '#380d19' : '#670626') : 'transparent',
+                  color: isActive ? '#FAF6EF' : 'var(--rb-text-secondary)',
+                  boxShadow: isActive ? '0 2px 8px rgba(103, 6, 38, 0.25)' : 'none',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {MODES[modeId].label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Split Slate Work Area: Source vs Transformed */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          }}
-        >
-          {/* Top/Left: Original Draft */}
-          <div
-            className="hero-slate-source-pane"
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span
             style={{
-              padding: '24px 22px',
-              borderRight: '1px solid var(--rb-border)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              background: 'var(--rb-surface)',
+              fontSize: '11px',
+              fontWeight: 700,
+              padding: '3px 9px',
+              borderRadius: '9999px',
+              background: isDark ? 'rgba(186, 215, 151, 0.15)' : '#f2f8eb',
+              color: isDark ? '#BAD797' : '#3b6f28',
+              border: '1px solid rgba(186, 215, 151, 0.4)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
             }}
           >
-            <div>
-              <div
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: 'var(--rb-text-muted)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.08em',
-                  marginBottom: '10px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <span>Input Draft</span>
-                <span style={{ fontSize: '10.5px' }}>17 words</span>
-              </div>
+            <Check size={11} /> {activeModeData.meaningScore}% Meaning
+          </span>
 
-              <p
-                style={{
-                  fontSize: '15.5px',
-                  lineHeight: 1.7,
-                  color: 'var(--rb-text-secondary)',
-                  margin: 0,
-                  fontFamily: 'Inter, system-ui, sans-serif',
-                }}
-              >
-                "{activeModeData.sourceText}"
-              </p>
-            </div>
+          <button
+            onClick={handleReplay}
+            title="Replay typing animation"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '5px 10px',
+              borderRadius: '8px',
+              border: '1px solid var(--rb-border)',
+              background: 'var(--rb-surface-cream)',
+              color: 'var(--rb-text)',
+              fontSize: '11.5px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <RotateCcw size={11} />
+            <span>Replay</span>
+          </button>
+        </div>
+      </div>
 
-            <div
+      {/* TYPEWRITER HERO CENTERPIECE (Paper Feeds Up From Platen & Types Hero Text) */}
+      {!assetError ? (
+        <div className="typewriter-stage-shell">
+          <div
+            className="typewriter-deck"
+            style={{
+              transform: `translateY(${deckBounceY}px)`,
+              transition: 'transform 60ms linear',
+            }}
+          >
+            {/* Layer 1: Typewriter Back & Full Body */}
+            <img
+              src="/hero-typewriter.png"
+              alt="RewriteBot cherry typewriter"
+              onError={() => setAssetError(true)}
               style={{
-                marginTop: '20px',
-                paddingTop: '14px',
-                borderTop: '1px solid var(--rb-border-light)',
-                fontSize: '12px',
-                color: 'var(--rb-text-muted)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
+                position: 'relative',
+                zIndex: 1,
+                width: '100%',
+                height: '100%',
+                display: 'block',
+                objectFit: 'contain',
+                filter: isDark
+                  ? 'drop-shadow(0 26px 38px rgba(0, 0, 0, 0.65))'
+                  : 'drop-shadow(0 22px 34px rgba(37, 31, 32, 0.22))',
               }}
-            >
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#b91c1c' }} />
-              <span>Trailing dependent causal clause ("because...")</span>
-            </div>
-          </div>
+            />
 
-          {/* Bottom/Right: Restructured Output */}
-          <div
-            style={{
-              padding: '24px 22px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              background: isDark ? 'rgba(23, 19, 20, 0.35)' : 'var(--rb-surface-cream)',
-            }}
-          >
-            <div>
+            {/* Layer 2: Rising Cream Paper Sheet Clipped At Platen Slot */}
+            <div className="typewriter-paper-slot">
               <div
+                className="typewriter-paper-sheet"
                 style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  color: isDark ? '#e27293' : '#670626',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.08em',
-                  marginBottom: '10px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
+                  transform: `translateY(${sheetTranslateY}%)`,
+                  opacity: paperRaised ? 1 : 0,
                 }}
               >
-                <span>Syntactic Restructure</span>
-                <span style={{ color: '#059669', fontSize: '10.5px', fontWeight: 700 }}>
-                  Active Clause Inversion
-                </span>
-              </div>
-
-              <div
-                style={{
-                  fontSize: '15.5px',
-                  lineHeight: 1.7,
-                  color: 'var(--rb-text)',
-                  fontFamily: 'Inter, system-ui, sans-serif',
-                  opacity: isAnimating ? 0.3 : 1,
-                  transform: isAnimating ? 'translateY(4px)' : 'none',
-                  transition: 'opacity 0.2s ease, transform 0.2s ease',
-                  position: 'relative',
-                }}
-              >
-                "
-                {activeModeData.rewrittenTokens.map((token, idx) => {
-                  if (token.type === 'structural') {
-                    return (
-                      <span
-                        key={idx}
-                        style={{
-                          background: isDark ? 'rgba(245, 158, 11, 0.18)' : '#fef3c7',
-                          color: isDark ? '#fcd34d' : '#92400e',
-                          padding: '1px 3px',
-                          borderRadius: '4px',
-                          fontWeight: 600,
-                        }}
-                        title="Subordinate clause inverted to sentence head"
-                      >
-                        {token.text}
-                      </span>
-                    );
-                  }
-                  if (token.type === 'changed') {
-                    return (
-                      <span
-                        key={idx}
-                        style={{
-                          background: isDark ? 'rgba(226, 114, 147, 0.18)' : 'rgba(103, 6, 38, 0.08)',
-                          color: isDark ? '#e27293' : '#670626',
-                          padding: '1px 3px',
-                          borderRadius: '4px',
-                          fontWeight: 600,
-                          cursor: token.synonyms ? 'pointer' : 'default',
-                        }}
-                        onMouseEnter={() => token.synonyms && setHoveredSynonym(token.synonyms)}
-                        onMouseLeave={() => setHoveredSynonym(null)}
-                        title={token.synonyms ? `Alternative synonyms: ${token.synonyms.join(', ')}` : undefined}
-                      >
-                        {token.text}
-                      </span>
-                    );
-                  }
-                  return <span key={idx}>{token.text}</span>;
-                })}
-                "
-              </div>
-
-              {/* Floating Synonyms Tooltip if hovered */}
-              {hoveredSynonym && (
+                {/* Paper Draft Top Note */}
                 <div
                   style={{
-                    marginTop: '8px',
-                    padding: '6px 12px',
-                    borderRadius: '6px',
-                    background: 'var(--rb-surface)',
-                    border: '1px solid var(--rb-border)',
-                    boxShadow: '0 4px 14px rgba(0, 0, 0, 0.1)',
-                    fontSize: '11px',
-                    color: 'var(--rb-text-secondary)',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '6px',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                    marginBottom: '6px',
+                    paddingBottom: '6px',
+                    borderBottom: '1px solid #e6decb',
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    letterSpacing: '0.07em',
+                    textTransform: 'uppercase',
+                    color: '#7a6f6b',
                   }}
                 >
-                  <Sparkles size={11} color="#BAD797" />
-                  <span>Synonyms: {hoveredSynonym.join(' • ')}</span>
+                  <span>{activeModeData.label} Rewrite</span>
+                  <span style={{ color: '#059669' }}>{activeModeData.readabilityShift}</span>
                 </div>
-              )}
+
+                {/* Faint Muted Source Context */}
+                <div
+                  style={{
+                    fontSize: 'clamp(11px, 1.4vw, 12px)',
+                    lineHeight: 1.45,
+                    color: '#7c726f',
+                    marginBottom: '8px',
+                    fontStyle: 'italic',
+                  }}
+                >
+                  Input: “{activeModeData.sourceText}”
+                </div>
+
+                {/* Live Typed Restructured Output */}
+                <div
+                  className="font-serif"
+                  style={{
+                    fontSize: 'clamp(12.5px, 2vw, 16px)',
+                    lineHeight: 1.56,
+                    color: '#1e191a',
+                    minHeight: '56px',
+                  }}
+                >
+                  “
+                  {visibleTokens.map((token, idx) => {
+                    if (token.type === 'structural') {
+                      return (
+                        <span
+                          key={idx}
+                          style={{
+                            background: '#fef3c7',
+                            color: '#92400e',
+                            padding: '1px 3px',
+                            borderRadius: '3px',
+                            fontWeight: 600,
+                          }}
+                          title="Subordinate clause inverted to sentence head"
+                        >
+                          {token.visibleText}
+                        </span>
+                      );
+                    }
+                    if (token.type === 'changed') {
+                      return (
+                        <span
+                          key={idx}
+                          style={{
+                            background: 'rgba(103, 6, 38, 0.09)',
+                            color: '#670626',
+                            padding: '1px 3px',
+                            borderRadius: '3px',
+                            fontWeight: 600,
+                            cursor: token.synonyms ? 'pointer' : 'default',
+                          }}
+                          onMouseEnter={() => token.synonyms && setHoveredSynonym(token.synonyms)}
+                          onMouseLeave={() => setHoveredSynonym(null)}
+                          title={
+                            token.synonyms
+                              ? `Alternative synonyms: ${token.synonyms.join(', ')}`
+                              : undefined
+                          }
+                        >
+                          {token.visibleText}
+                        </span>
+                      );
+                    }
+                    return <span key={idx}>{token.visibleText}</span>;
+                  })}
+                  {typedCount >= fullOutputText.length ? '”' : ''}
+                  <span className="typewriter-caret" aria-hidden="true" />
+                </div>
+
+                {/* Paper Bottom Quick Actions */}
+                <div
+                  style={{
+                    marginTop: '10px',
+                    paddingTop: '8px',
+                    borderTop: '1px dashed #dcd2bf',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: '8px',
+                  }}
+                >
+                  <span style={{ fontSize: '10.5px', color: '#6b6260', fontWeight: 500 }}>
+                    {hoveredSynonym ? (
+                      <span style={{ color: '#670626', fontWeight: 600 }}>
+                        Synonyms: {hoveredSynonym.join(' • ')}
+                      </span>
+                    ) : (
+                      activeModeData.aiDetectionRisk
+                    )}
+                  </span>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <button
+                      onClick={handleCopy}
+                      style={{
+                        background: '#ffffff',
+                        border: '1px solid #d7cdbb',
+                        borderRadius: '5px',
+                        padding: '3px 8px',
+                        color: copied ? '#059669' : '#251f20',
+                        cursor: 'pointer',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                      }}
+                    >
+                      {copied ? <Check size={11} /> : <Copy size={11} />}
+                      <span>{copied ? 'Copied' : 'Copy'}</span>
+                    </button>
+
+                    <button
+                      onClick={() => navigate('/app')}
+                      style={{
+                        background: '#670626',
+                        border: 'none',
+                        borderRadius: '5px',
+                        padding: '4px 10px',
+                        color: '#FAF6EF',
+                        cursor: 'pointer',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                      }}
+                    >
+                      <span>Open in Studio</span>
+                      <ArrowRight size={11} color="#BAD797" />
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {/* Bottom Actions */}
-            <div
+            {/* Layer 3: Platen Bail Bar & Front Typewriter Mask */}
+            <img
+              src="/hero-typewriter-front.png"
+              alt=""
+              aria-hidden="true"
               style={{
-                marginTop: '20px',
-                paddingTop: '14px',
-                borderTop: '1px solid var(--rb-border-light)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
+                position: 'absolute',
+                inset: 0,
+                zIndex: 3,
+                width: '100%',
+                height: '100%',
+                display: 'block',
+                objectFit: 'contain',
+                pointerEvents: 'none',
               }}
-            >
-              <div style={{ fontSize: '11px', color: 'var(--rb-text-muted)' }}>
-                <span>Risk: </span>
-                <span style={{ color: '#059669', fontWeight: 600 }}>{activeModeData.aiDetectionRisk}</span>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  onClick={handleCopy}
-                  style={{
-                    background: 'transparent',
-                    border: '1px solid var(--rb-border)',
-                    borderRadius: '6px',
-                    padding: '4px 10px',
-                    color: copied ? '#059669' : 'var(--rb-text)',
-                    cursor: 'pointer',
-                    fontSize: '11.5px',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  {copied ? <Check size={12} /> : <Copy size={12} />}
-                  <span>{copied ? 'Copied' : 'Copy'}</span>
-                </button>
-
-                <button
-                  onClick={() => navigate('/app')}
-                  style={{
-                    background: 'var(--rb-primary)',
-                    border: 'none',
-                    borderRadius: '6px',
-                    padding: '5px 12px',
-                    color: '#FAF6EF',
-                    cursor: 'pointer',
-                    fontSize: '11.5px',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <span>Open in Studio</span>
-                  <ArrowRight size={11} color="#BAD797" />
-                </button>
-              </div>
-            </div>
+            />
           </div>
         </div>
-
-        {/* Slate Footer Color Diff Legend */}
+      ) : (
+        /* Safe fallback if PNG images fail to load */
         <div
           style={{
-            padding: '10px 18px',
-            borderTop: '1px solid var(--rb-border)',
+            width: '100%',
+            maxWidth: '720px',
+            margin: '0 auto',
+            padding: '24px',
+            borderRadius: '14px',
             background: 'var(--rb-surface)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px',
-            fontSize: '11.5px',
-            color: 'var(--rb-text-muted)',
+            border: '1px solid var(--rb-border)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: isDark ? '#e27293' : '#670626' }} />
-              Vocabulary Elevation
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: '#f59e0b' }} />
-              Syntactic Clause Inversion
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: 'var(--rb-border)' }} />
-              Unchanged Factual Anchor
-            </span>
-          </div>
+          <p className="font-serif" style={{ fontSize: '18px', color: 'var(--rb-text)', margin: 0 }}>
+            “{fullOutputText}”
+          </p>
+        </div>
+      )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: 'var(--rb-text)' }}>
-            <ShieldCheck size={13} color="#059669" />
-            <span>Guaranteed Zero Plagiarism & Fact Preservation</span>
-          </div>
+      {/* Color Diff Legend Below Typewriter */}
+      <div
+        style={{
+          width: '100%',
+          maxWidth: '720px',
+          margin: '16px auto 0',
+          padding: '10px 16px',
+          borderRadius: '12px',
+          border: '1px solid var(--rb-border)',
+          background: 'var(--rb-surface)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '12px',
+          fontSize: '11.5px',
+          color: 'var(--rb-text-muted)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: isDark ? '#e27293' : '#670626' }} />
+            Vocabulary Elevation
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: '#f59e0b' }} />
+            Syntactic Clause Inversion
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: 'var(--rb-border)' }} />
+            Factual Anchor
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: 'var(--rb-text)' }}>
+          <ShieldCheck size={13} color="#059669" />
+          <span>Zero Plagiarism & Fact Preservation</span>
         </div>
       </div>
 
@@ -700,7 +784,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
         style={{
           display: 'flex',
           justifyContent: 'center',
-          marginTop: '32px',
+          marginTop: '28px',
         }}
       >
         <a

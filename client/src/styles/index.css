@@ -1611,3 +1611,88 @@ a:hover svg.lucide-arrow-up-right {
     transform: none !important;
   }
 }
+
+/* Typewriter Hero Stage */
+@keyframes caretBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.typewriter-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  background: #670626;
+  vertical-align: text-bottom;
+  margin-left: 2px;
+  animation: caretBlink 0.9s steps(1, end) infinite;
+}
+
+[data-theme='dark'] .typewriter-caret {
+  background: #e27293;
+}
+
+.typewriter-stage-shell {
+  position: relative;
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  padding-top: clamp(256px, 41vw, 298px);
+}
+
+.typewriter-deck {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 674 / 558;
+  user-select: none;
+}
+
+.typewriter-paper-slot {
+  position: absolute;
+  left: 15.5%;
+  right: 15.5%;
+  bottom: 83.2%;
+  height: clamp(250px, 40vw, 290px);
+  overflow: hidden;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.typewriter-paper-sheet {
+  width: 100%;
+  min-height: 86%;
+  background: #fffdf8;
+  color: #251f20;
+  border: 1px solid #dfd6c7;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  padding: clamp(14px, 2.5vw, 22px) clamp(14px, 3vw, 24px) clamp(18px, 3vw, 26px);
+  box-shadow:
+    0 -8px 28px rgba(37, 31, 32, 0.14),
+    inset 0 -16px 24px -12px rgba(37, 31, 32, 0.16);
+  background-image: linear-gradient(to bottom, transparent 27px, rgba(103, 6, 38, 0.045) 28px);
+  background-size: 100% 28px;
+  pointer-events: auto;
+  will-change: transform, opacity;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+}
+
+[data-theme='dark'] .typewriter-paper-sheet {
+  background-color: #fbf7ee;
+  border-color: #cfc4b2;
+  box-shadow:
+    0 -12px 34px rgba(0, 0, 0, 0.55),
+    inset 0 -18px 24px -12px rgba(0, 0, 0, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typewriter-caret {
+    animation: none;
+  }
+  .typewriter-paper-sheet {
+    transition: none;
+  }
+}
