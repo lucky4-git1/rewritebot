@@ -250,20 +250,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
   }, [activeModeData, typedCount]);
 
   return (
-    <section
-      style={{
-        position: 'relative',
-        minHeight: 'calc(100vh - 72px)',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        padding: 'clamp(24px, 4vw, 48px) 18px clamp(32px, 4vw, 52px)',
-        maxWidth: '1240px',
-        margin: '0 auto',
-        zIndex: 1,
-        boxSizing: 'border-box',
-      }}
-    >
+    <section className="hero-section">
       {/* Background radial atmosphere */}
       <div
         style={{
@@ -285,18 +272,18 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
       <div className="hero-split-grid">
         {/* LEFT COLUMN: Editorial Headline, Subheadline, CTAs & Legend */}
         <div className="hero-left-col">
-          <div className="editorial-eyebrow-badge" style={{ marginBottom: '20px' }}>
+          <div className="editorial-eyebrow-badge" style={{ marginBottom: 'clamp(10px, 1.8vh, 18px)' }}>
             <span>SYNTACTIC INVERSION ENGINE • V2.4</span>
           </div>
 
           <h1
             className="editorial-headline"
             style={{
-              fontSize: 'clamp(36px, 4.9vw, 66px)',
+              fontSize: 'clamp(30px, min(4.6vw, 6.8vh), 64px)',
               fontWeight: 700,
               lineHeight: 1.06,
               color: 'var(--rb-text)',
-              margin: '0 0 18px',
+              margin: '0 0 clamp(10px, 1.8vh, 16px)',
               letterSpacing: '-0.03em',
               maxWidth: '580px',
             }}
@@ -319,11 +306,11 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
 
           <p
             style={{
-              fontSize: 'clamp(15.5px, 1.5vw, 18px)',
-              lineHeight: 1.62,
+              fontSize: 'clamp(14.5px, min(1.4vw, 2.05vh), 17.5px)',
+              lineHeight: 1.58,
               color: 'var(--rb-text-secondary)',
               maxWidth: '520px',
-              margin: '0 0 26px',
+              margin: '0 0 clamp(16px, 2.4vh, 24px)',
             }}
           >
             RewriteBot transforms rough sentences through deep clause restructuring and cadence tuning.
@@ -337,8 +324,8 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
               display: 'flex',
               alignItems: 'center',
               flexWrap: 'wrap',
-              gap: '12px',
-              marginBottom: '26px',
+              gap: '10px',
+              marginBottom: 'clamp(14px, 2.2vh, 22px)',
               width: '100%',
             }}
           >
@@ -349,12 +336,12 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                padding: '13px 26px',
+                padding: '11px 24px',
                 borderRadius: '9999px',
                 border: 'none',
                 background: '#670626',
                 color: '#FAF6EF',
-                fontSize: '14.5px',
+                fontSize: '14px',
                 fontWeight: 700,
                 cursor: 'pointer',
                 boxShadow: '0 6px 20px rgba(103, 6, 38, 0.35)',
@@ -380,12 +367,12 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '12px 20px',
+                padding: '10px 18px',
                 borderRadius: '9999px',
                 border: '1px solid var(--rb-border)',
                 background: isDark ? 'rgba(37, 31, 32, 0.5)' : 'var(--rb-surface)',
                 color: 'var(--rb-text)',
-                fontSize: '14px',
+                fontSize: '13.5px',
                 fontWeight: 600,
                 textDecoration: 'none',
                 transition: 'all 0.2s ease',
@@ -403,8 +390,8 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: '8px',
-              paddingTop: '16px',
+              gap: '6px',
+              paddingTop: 'clamp(10px, 1.5vh, 14px)',
               borderTop: '1px solid var(--rb-border)',
               maxWidth: '520px',
               width: '100%',
@@ -453,13 +440,13 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
         </div>
 
         {/* RIGHT COLUMN: Mode Bar + Compact Cherry Typewriter */}
-        <div style={{ width: '100%', maxWidth: '470px', margin: '0 auto' }}>
+        <div className="hero-right-col">
           {/* Compact Mode Switcher Bar */}
           <div
             style={{
-              padding: '8px 10px',
-              marginBottom: '10px',
-              borderRadius: '12px',
+              padding: '6px 8px',
+              marginBottom: '6px',
+              borderRadius: '10px',
               background: 'var(--rb-surface)',
               border: '1px solid var(--rb-border)',
               boxShadow: 'var(--rb-shadow-sm)',
@@ -467,10 +454,10 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
               alignItems: 'center',
               justifyContent: 'space-between',
               flexWrap: 'wrap',
-              gap: '6px',
+              gap: '4px',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexWrap: 'wrap' }}>
               {(['standard', 'academic', 'executive', 'creative'] as const).map((modeId) => {
                 const isActive = currentMode === modeId;
                 return (
@@ -478,10 +465,10 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                     key={modeId}
                     onClick={() => handleModeSwitch(modeId)}
                     style={{
-                      padding: '5px 9px',
-                      borderRadius: '7px',
+                      padding: '4px 8px',
+                      borderRadius: '6px',
                       border: 'none',
-                      fontSize: '11.5px',
+                      fontSize: '11px',
                       fontWeight: isActive ? 700 : 500,
                       cursor: 'pointer',
                       background: isActive ? (isDark ? '#380d19' : '#670626') : 'transparent',
@@ -502,12 +489,12 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                padding: '4px 8px',
-                borderRadius: '7px',
+                padding: '3px 7px',
+                borderRadius: '6px',
                 border: '1px solid var(--rb-border)',
                 background: 'var(--rb-surface-cream)',
                 color: 'var(--rb-text)',
-                fontSize: '11px',
+                fontSize: '10.5px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -559,10 +546,10 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '6px',
-                        marginBottom: '5px',
-                        paddingBottom: '5px',
+                        marginBottom: '4px',
+                        paddingBottom: '4px',
                         borderBottom: '1px solid #e6decb',
-                        fontSize: '9.5px',
+                        fontSize: '9px',
                         fontWeight: 700,
                         letterSpacing: '0.06em',
                         textTransform: 'uppercase',
@@ -576,11 +563,13 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                     </div>
 
                     <div
+                      className="typewriter-input-clamp"
+                      title={activeModeData.sourceText}
                       style={{
-                        fontSize: '10.5px',
-                        lineHeight: 1.4,
+                        fontSize: '10px',
+                        lineHeight: 1.35,
                         color: '#7c726f',
-                        marginBottom: '6px',
+                        marginBottom: '5px',
                         fontStyle: 'italic',
                       }}
                     >
@@ -590,10 +579,10 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                     <div
                       className="font-serif"
                       style={{
-                        fontSize: 'clamp(12px, 1.35vw, 14px)',
-                        lineHeight: 1.5,
+                        fontSize: 'clamp(11.5px, min(1.3vw, 1.85vh), 13.5px)',
+                        lineHeight: 1.46,
                         color: '#1e191a',
-                        minHeight: '52px',
+                        minHeight: '44px',
                       }}
                     >
                       “
@@ -748,19 +737,18 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
         style={{
           display: 'flex',
           justifyContent: 'center',
-          marginTop: '24px',
+          marginTop: 'clamp(8px, 1.5vh, 18px)',
         }}
       >
         <a
           href="#engine"
           style={{
             display: 'inline-flex',
-            flexDirection: 'column',
             alignItems: 'center',
-            gap: '5px',
+            gap: '6px',
             textDecoration: 'none',
             color: 'var(--rb-text-muted)',
-            fontSize: '11px',
+            fontSize: '10.5px',
             fontWeight: 600,
             letterSpacing: '0.08em',
             textTransform: 'uppercase',
@@ -770,7 +758,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
           onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--rb-text-muted)')}
         >
           <span>Explore Architecture & Features</span>
-          <span style={{ fontSize: '13px' }}>↓</span>
+          <span style={{ fontSize: '12px' }}>↓</span>
         </a>
       </div>
     </section>
