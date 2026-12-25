@@ -11,7 +11,6 @@ import { CinematicHero } from '../components/landing/CinematicHero';
 import { StickyScrollStory } from '../components/landing/StickyScrollStory';
 import { ComparisonMatrix } from '../components/landing/ComparisonMatrix';
 import { EditorialFeatureStory } from '../components/landing/EditorialFeatureStory';
-import { ArchitectureFlow } from '../components/landing/ArchitectureFlow';
 
 export function Landing() {
   const navigate = useNavigate();
@@ -45,10 +44,7 @@ export function Landing() {
       {/* 6. EDITORIAL FEATURE STORY (DEMONSTRATIONS ON CANVAS) */}
       <EditorialFeatureStory isDark={isDark} />
 
-      {/* 7. SOVEREIGN INTELLIGENCE LAYER & MODEL ROUTER */}
-      <ArchitectureFlow isDark={isDark} />
-
-      {/* 8. TYPOGRAPHIC TESTIMONIALS (DIRECTLY ON CANVAS) */}
+      {/* 7. TYPOGRAPHIC TESTIMONIALS (DIRECTLY ON CANVAS) */}
       <section
         style={{
           position: 'relative',

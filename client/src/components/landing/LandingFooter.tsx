@@ -14,7 +14,6 @@ const REWRITEBOT_COLUMNS: FooterColumn[] = [
       { label: 'How It Works', href: '#engine' },
       { label: 'Why RewriteBot', href: '#compare' },
       { label: 'Features', href: '#features' },
-      { label: 'Supported Models', href: '#models' },
       { label: 'Launch Studio', href: '/app' },
     ],
   },

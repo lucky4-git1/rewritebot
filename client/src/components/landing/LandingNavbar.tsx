@@ -97,14 +97,6 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ isDark = false }) 
               Features
             </a>
             <a
-              href="#models"
-              style={{ color: 'inherit', textDecoration: 'none', transition: 'color 0.15s ease' }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--rb-primary)')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--rb-text-secondary)')}
-            >
-              AI Models
-            </a>
-            <a
               href="#faq"
               style={{ color: 'inherit', textDecoration: 'none', transition: 'color 0.15s ease' }}
               onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--rb-primary)')}
@@ -272,20 +264,6 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ isDark = false }) 
             }}
           >
             Features & Capabilities
-          </a>
-          <a
-            href="#models"
-            onClick={() => setMobileMenuOpen(false)}
-            style={{
-              color: 'var(--rb-text)',
-              fontSize: '14px',
-              fontWeight: 600,
-              textDecoration: 'none',
-              padding: '8px 12px',
-              borderRadius: '6px',
-            }}
-          >
-            AI Models & Routing
           </a>
           <a
             href="#faq"
