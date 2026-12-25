@@ -1,137 +1,85 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BrandLogo } from '../BrandLogo';
+import { UIHubFooter, type FooterColumn } from '@/components/ui/ui-hub-footer';
 import { ThemeToggle } from '../ThemeToggle';
 
 interface LandingFooterProps {
   isDark?: boolean;
 }
 
+const REWRITEBOT_COLUMNS: FooterColumn[] = [
+  {
+    label: 'Product',
+    links: [
+      { label: 'How It Works', href: '#engine' },
+      { label: 'Why RewriteBot', href: '#compare' },
+      { label: 'Features', href: '#features' },
+      { label: 'Supported Models', href: '#models' },
+      { label: 'Launch Studio', href: '/app' },
+    ],
+  },
+  {
+    label: 'Capabilities',
+    links: [
+      { label: 'Clause Inversion', href: '/app' },
+      { label: 'Glossary Freeze', href: '/app' },
+      { label: 'Originality Guard', href: '/app' },
+      { label: 'Free Llama 3.3 70B', href: '/providers' },
+      { label: 'Local Ollama', href: '/providers' },
+    ],
+  },
+  {
+    label: 'Resources',
+    links: [
+      { label: 'FAQ', href: '#faq' },
+      { label: 'AI Providers', href: '/providers' },
+      { label: 'Sign In', href: '/login' },
+      { label: 'Create Account', href: '/register' },
+    ],
+  },
+];
+
 export const LandingFooter: React.FC<LandingFooterProps> = () => {
   return (
-    <footer
-      style={{
-        borderTop: '1px solid var(--rb-border)',
-        background: 'var(--rb-surface)',
-        padding: 'clamp(40px, 5vw, 64px) 16px 28px',
-      }}
-    >
-      <div
-        style={{
-          maxWidth: '1240px',
-          margin: '0 auto',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '36px',
-        }}
-      >
-        {/* Top Row: Brand & Links */}
-        <div className="editorial-footer-grid">
-          {/* Brand Col */}
-          <div className="footer-brand-col">
-            <BrandLogo variant="compact" height={34} to="/" />
-            <p
-              className="font-serif"
-              style={{
-                fontSize: '18px',
-                fontStyle: 'italic',
-                color: 'var(--rb-text)',
-                margin: '14px 0 6px',
-              }}
-            >
-              "Say it better. Instantly."
-            </p>
-            <p style={{ fontSize: '13px', color: 'var(--rb-text-muted)', maxWidth: '340px', lineHeight: 1.6 }}>
-              An editorial, provider-agnostic AI writing instrument engineered with true syntactic restructuring and certified originality audits.
-            </p>
-          </div>
-
-          {/* Product Links */}
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '14px' }}>
-              Product
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13.5px' }}>
-              <a href="#engine" style={{ color: 'var(--rb-text-secondary)', textDecoration: 'none' }}>How It Works</a>
-              <a href="#features" style={{ color: 'var(--rb-text-secondary)', textDecoration: 'none' }}>Features Bento</a>
-              <a href="#compare" style={{ color: 'var(--rb-text-secondary)', textDecoration: 'none' }}>Why RewriteBot</a>
-              <a href="#models" style={{ color: 'var(--rb-text-secondary)', textDecoration: 'none' }}>Supported Models</a>
-              <Link to="/app" style={{ color: 'var(--rb-primary)', textDecoration: 'none', fontWeight: 600 }}>Launch Studio</Link>
-            </div>
-          </div>
-
-          {/* Architecture Links */}
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '14px' }}>
-              Capabilities
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13.5px', color: 'var(--rb-text-secondary)' }}>
-              <span>Clause Inversion</span>
-              <span>Glossary Freeze</span>
-              <span>Dual Originality</span>
-              <span>PDF Compliance</span>
-              <span>Local Ollama</span>
-            </div>
-          </div>
-
-          {/* Company / Preferences */}
-          <div>
-            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', marginBottom: '14px' }}>
-              Appearance
-            </div>
-            <div style={{ marginBottom: '14px' }}>
-              <ThemeToggle showLabel />
-            </div>
-            <div style={{ fontSize: '12px', color: 'var(--rb-text-muted)', lineHeight: 1.5 }}>
-              Switch seamlessly between Editorial Cream and Dark Ink.
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Legal Strip */}
-        <div
+    <UIHubFooter
+      brand="RewriteBot"
+      brandSlot={
+        <Link className="vfoot-brand" to="/" aria-label="RewriteBot home">
+          <img
+            src="/logo-icon-dark.png"
+            alt=""
+            style={{ width: '24px', height: '24px', objectFit: 'contain', display: 'block' }}
+          />
+          <span>REWRITEBOT</span>
+        </Link>
+      }
+      pitch="Say it better. Instantly. A provider-agnostic AI writing studio engineered with true syntactic restructuring, Glossary Freeze, and originality audits."
+      wordmark="REWRITEBOT"
+      guideLabel="BYOK • FREE"
+      copyright={`© ${new Date().getFullYear()} RewriteBot. Open-source, private & provider-agnostic.`}
+      columns={REWRITEBOT_COLUMNS}
+      socialLinks={[
+        { label: '@rewritebot', href: 'https://instagram.com/rewritebot', external: true },
+        { label: 'Launch App', href: '/app', external: false },
+      ]}
+      legalLinks={[
+        { label: 'Privacy Preserved', href: '#faq' },
+        { label: 'Zero Data Logging', href: '#faq' },
+        { label: 'Self-Hostable', href: '#faq' },
+      ]}
+      actionsSlot={
+        <ThemeToggle
+          showLabel
           style={{
-            paddingTop: '24px',
-            borderTop: '1px solid var(--rb-border)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '16px',
-            fontSize: '12.5px',
-            color: 'var(--rb-text-muted)',
+            color: 'rgba(221, 230, 255, 0.85)',
+            background: 'rgba(12, 18, 40, 0.55)',
+            borderColor: 'rgba(186, 204, 245, 0.22)',
+            borderRadius: '999px',
+            fontSize: '12px',
+            padding: '5px 12px',
           }}
-        >
-          <div>
-            © {new Date().getFullYear()} RewriteBot. All rights reserved. Open-source, private & provider-agnostic.
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-            <a
-              href="https://instagram.com/rewritebot"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                color: 'var(--rb-text-secondary)',
-                textDecoration: 'none',
-                fontWeight: 600,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'color 0.15s ease',
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--rb-primary)')}
-              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--rb-text-secondary)')}
-            >
-              <span>@rewritebot</span>
-            </a>
-            <span>•</span>
-            <span>Privacy Preserved</span>
-            <span>Zero Data Logging</span>
-            <span>Self-Hostable</span>
-          </div>
-        </div>
-      </div>
-    </footer>
+        />
+      }
+    />
   );
 };
