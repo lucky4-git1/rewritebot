@@ -532,6 +532,7 @@ export const StickyScrollStory: React.FC<StickyScrollStoryProps> = ({ isDark = f
                 >
                   <Sparkles size={13} />
                   <span>Try in Studio</span>
+                  <ArrowRight size={13} />
                 </button>
               </div>
             </div>

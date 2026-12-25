@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { UIHubFooter, type FooterColumn } from '@/components/ui/ui-hub-footer';
 import { ThemeToggle } from '../ThemeToggle';
 
@@ -60,7 +61,7 @@ export const LandingFooter: React.FC<LandingFooterProps> = () => {
       columns={REWRITEBOT_COLUMNS}
       socialLinks={[
         { label: '@rewritebot', href: 'https://instagram.com/rewritebot', external: true },
-        { label: 'Launch App', href: '/app', external: false },
+        { label: 'Launch App', href: '/app', external: false, icon: <ArrowRight size={12} /> },
       ]}
       legalLinks={[
         { label: 'Privacy Preserved', href: '#faq' },

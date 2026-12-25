@@ -2345,7 +2345,7 @@ export interface UIHubFooterProps {
   copyright?: string;
   guideLabel?: string;
   columns?: FooterColumn[];
-  socialLinks?: Array<{ label: string; href: string; external?: boolean }>;
+  socialLinks?: Array<{ label: string; href: string; external?: boolean; icon?: React.ReactNode }>;
   legalLinks?: Array<{ label: string; href: string }>;
   actionsSlot?: React.ReactNode;
 }
@@ -2403,14 +2403,22 @@ export function UIHubFooter({
                 <ul className="vfoot-social">
                   {socialLinks.map((item) => (
                     <li key={item.label}>
-                      <a
-                        href={item.href}
-                        target={item.external ? "_blank" : undefined}
-                        rel={item.external ? "noopener noreferrer" : undefined}
-                        aria-label={`${brand} on ${item.label}`}
-                      >
-                        {item.label}
-                      </a>
+                      {item.href.startsWith("/") ? (
+                        <Link to={item.href} aria-label={`${brand} ${item.label}`}>
+                          <span>{item.label}</span>
+                          {item.icon}
+                        </Link>
+                      ) : (
+                        <a
+                          href={item.href}
+                          target={item.external ? "_blank" : undefined}
+                          rel={item.external ? "noopener noreferrer" : undefined}
+                          aria-label={`${brand} on ${item.label}`}
+                        >
+                          <span>{item.label}</span>
+                          {item.icon}
+                        </a>
+                      )}
                     </li>
                   ))}
                 </ul>
