@@ -1935,13 +1935,13 @@ function Wordmark({ text = WORD }: { text?: string }) {
       const sx = solid.getContext("2d")!;
       sx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const gr = sx.createLinearGradient(0, H * 0.1, 0, H * FADE_END);
-      gr.addColorStop(0, "#f4f7ff");
-      gr.addColorStop(0.35, "#dde6ff");
-      gr.addColorStop(0.5, "rgba(186,204,245,.78)");
-      gr.addColorStop(0.65, "rgba(150,172,232,.45)");
-      gr.addColorStop(0.8, "rgba(112,136,212,.18)");
-      gr.addColorStop(0.92, "rgba(90,112,196,.05)");
-      gr.addColorStop(1, "rgba(74,93,184,0)");
+      gr.addColorStop(0, "#F7F3EB");
+      gr.addColorStop(0.35, "#EADBB9");
+      gr.addColorStop(0.5, "rgba(226,114,147,.78)");
+      gr.addColorStop(0.65, "rgba(186,215,151,.42)");
+      gr.addColorStop(0.8, "rgba(122,30,58,.18)");
+      gr.addColorStop(0.92, "rgba(103,6,38,.05)");
+      gr.addColorStop(1, "rgba(103,6,38,0)");
       sx.font = font(fs);
       sx.textBaseline = "alphabetic";
       sx.fillStyle = gr;
@@ -2055,7 +2055,7 @@ function Wordmark({ text = WORD }: { text?: string }) {
           const show = Math.max(near, edge * 0.9, fresh * 0.8);
           if (show <= 0.02) continue;
           if (Math.random() < 0.12 * show + fresh * 0.5) p.g = glyphs[(Math.random() * glyphs.length) | 0];
-          x!.fillStyle = `rgba(${Math.round(190 + show * 31)},${Math.round(205 + show * 25)},255,${Math.min(1, show * 1.2)})`;
+          x!.fillStyle = `rgba(${Math.round(235 + show * 20)},${Math.round(205 + show * 38)},${Math.round(195 + show * 40)},${Math.min(1, show * 1.2)})`;
           x!.fillText(p.g, p.x + p.ox, p.y + cell + p.oy);
           continue;
         }
@@ -2068,7 +2068,7 @@ function Wordmark({ text = WORD }: { text?: string }) {
           1,
           ((0.85 - depth * 0.6 + lit * 0.25) * ramp + near * 0.6 + fresh * 0.6) * arrive + fresh * 0.4
         );
-        x!.fillStyle = `rgba(${Math.round(96 + glow * 125)},${Math.round(120 + glow * 110)},${Math.round(215 + glow * 40)},${a})`;
+        x!.fillStyle = `rgba(${Math.round(205 + glow * 50)},${Math.round(92 + glow * 142)},${Math.round(124 + glow * 90)},${a})`;
         if ((lit > 0.4 && Math.random() < 0.04) || Math.random() < 0.1 * near + fresh * 0.6) {
           p.g = glyphs[(Math.random() * glyphs.length) | 0];
         }
@@ -2082,9 +2082,9 @@ function Wordmark({ text = WORD }: { text?: string }) {
         x!.save();
         x!.globalCompositeOperation = "source-atop";
         const tint = x!.createRadialGradient(bx, -H * 0.15, 0, bx, -H * 0.15, bw * 1.6);
-        tint.addColorStop(0, `rgba(150,185,255,${0.55 * bi})`);
-        tint.addColorStop(0.45, `rgba(110,150,255,${0.3 * bi})`);
-        tint.addColorStop(1, "rgba(110,150,255,0)");
+        tint.addColorStop(0, `rgba(247,243,235,${0.52 * bi})`);
+        tint.addColorStop(0.45, `rgba(226,114,147,${0.32 * bi})`);
+        tint.addColorStop(1, "rgba(103,6,38,0)");
         x!.fillStyle = tint;
         x!.fillRect(0, 0, W, H);
         x!.restore();
@@ -2095,7 +2095,7 @@ function Wordmark({ text = WORD }: { text?: string }) {
         x!.font = `${Math.max(9, cell * 1.3)}px ${FONT_FAMILY}`;
         for (const s of dust) {
           const a = (0.15 + 0.3 * (0.5 + 0.5 * Math.sin(t / 900 + s.p))) * da;
-          x!.fillStyle = `rgba(200,205,220,${a})`;
+          x!.fillStyle = `rgba(234,219,185,${a})`;
           x!.fillText(s.g, s.x, s.y);
         }
       }
@@ -2109,7 +2109,7 @@ function Wordmark({ text = WORD }: { text?: string }) {
           sparks.splice(i, 1);
           continue;
         }
-        x!.fillStyle = `rgba(210,215,235,${s.life * 0.7})`;
+        x!.fillStyle = `rgba(226,114,147,${s.life * 0.72})`;
         x!.fillText(s.g, s.x, s.y);
       }
 
@@ -2276,9 +2276,9 @@ function FooterBg() {
   return (
     <div className="vfoot-bg" aria-hidden="true">
       <LumenCinch
-        background="#000000"
-        baseColor="#3B6BFF"
-        accentColor="#7CC4FF"
+        background="#14090D"
+        baseColor="#D94162"
+        accentColor="#BAD797"
         speed={40}
         scale={130}
         density={200}
@@ -2287,7 +2287,7 @@ function FooterBg() {
         placement={{ x: 0, y: 0, tilt: 0, angle: -180 }}
         advanced={{
           dust: 88,
-          haze: 4,
+          haze: 18,
           lean: 100,
           seed: 22,
           bloom: 65,
@@ -2300,20 +2300,20 @@ function FooterBg() {
           breathe: 6,
           defocus: 100,
           flicker: 30,
-          exposure: 85,
-          vignette: 30,
-          cyanShare: 58,
+          exposure: 88,
+          vignette: 28,
+          cyanShare: 36,
           flowSpeed: 40,
           occupancy: 54,
           streakWidth: 1,
-          violetShare: 85,
+          violetShare: 62,
           streakLength: 27,
           breathePeriod: 6000,
-          coreColor: "#DDE6FF",
-          midColor: "#4A5DB8",
-          hazeColor: "#1E2A6E",
-          dustColor: "#D8E0F0",
-          violetColor: "#6C7CFF",
+          coreColor: "#F7F3EB",
+          midColor: "#7A1E3A",
+          hazeColor: "#4A0A20",
+          dustColor: "#EADBB9",
+          violetColor: "#E27293",
         }}
         style={{ width: "100%", height: "100%" }}
       />

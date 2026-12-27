@@ -1280,10 +1280,10 @@ html {
 /* Interactive WebGL & Wordmark Footer (.vfoot) */
 .vfoot {
   position: relative;
-  background: #000000;
-  color: #ffffff;
+  background: #14090D;
+  color: #F7F3EB;
   overflow: hidden;
-  border-top: 1px solid rgba(186, 204, 245, 0.18);
+  border-top: 1px solid rgba(186, 215, 151, 0.24);
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -1293,13 +1293,15 @@ html {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(3, 6, 16, 0.8) 0%,
-    rgba(3, 6, 16, 0.45) 38%,
-    rgba(3, 6, 16, 0.2) 65%,
-    rgba(3, 6, 16, 0.84) 100%
-  );
+  background:
+    radial-gradient(ellipse 70% 24% at 50% 0%, rgba(103, 6, 38, 0.42) 0%, transparent 100%),
+    linear-gradient(
+      180deg,
+      rgba(20, 9, 13, 0.84) 0%,
+      rgba(20, 9, 13, 0.46) 38%,
+      rgba(20, 9, 13, 0.22) 65%,
+      rgba(20, 9, 13, 0.88) 100%
+    );
 }
 
 .vfoot-bg {
@@ -1339,7 +1341,7 @@ html {
   grid-template-columns: minmax(240px, 1.25fr) minmax(0, 1.75fr);
   gap: clamp(28px, 5vw, 64px);
   align-items: start;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.75);
+  text-shadow: 0 1px 12px rgba(20, 9, 13, 0.85);
 }
 
 @media (max-width: 820px) {
@@ -1357,19 +1359,19 @@ html {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #ffffff;
+  color: #F7F3EB;
   text-decoration: none;
 }
 
 .vfoot-brand:hover {
-  color: #ffffff;
+  color: #BAD797;
 }
 
 .vfoot-pitch {
   margin: 14px 0 18px;
   font-size: 13.5px;
   line-height: 1.65;
-  color: rgba(241, 245, 255, 0.88);
+  color: rgba(247, 243, 235, 0.86);
   max-width: 340px;
 }
 
@@ -1389,9 +1391,9 @@ html {
   gap: 6px;
   padding: 5px 12px;
   border-radius: 999px;
-  border: 1px solid rgba(186, 204, 245, 0.3);
-  background: rgba(12, 18, 40, 0.72);
-  color: #f4f7ff;
+  border: 1px solid rgba(186, 215, 151, 0.34);
+  background: rgba(103, 6, 38, 0.56);
+  color: #F7F3EB;
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
@@ -1399,22 +1401,22 @@ html {
 }
 
 .vfoot-social a:hover {
-  border-color: rgba(124, 196, 255, 0.65);
-  background: rgba(59, 107, 255, 0.26);
-  color: #ffffff;
+  border-color: rgba(186, 215, 151, 0.72);
+  background: rgba(103, 6, 38, 0.85);
+  color: #BAD797;
   transform: translateY(-1px);
 }
 
 .vfoot .theme-toggle-btn {
-  background: rgba(12, 18, 40, 0.72) !important;
-  border-color: rgba(186, 204, 245, 0.3) !important;
-  color: #f4f7ff !important;
+  background: rgba(103, 6, 38, 0.56) !important;
+  border-color: rgba(186, 215, 151, 0.34) !important;
+  color: #F7F3EB !important;
 }
 
 .vfoot .theme-toggle-btn:hover {
-  background: rgba(59, 107, 255, 0.26) !important;
-  border-color: rgba(124, 196, 255, 0.65) !important;
-  color: #ffffff !important;
+  background: rgba(103, 6, 38, 0.85) !important;
+  border-color: rgba(186, 215, 151, 0.72) !important;
+  color: #BAD797 !important;
 }
 
 .vfoot-cols {
@@ -1443,23 +1445,23 @@ html {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #ffffff;
+  color: #BAD797;
   margin-bottom: 6px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(186, 204, 245, 0.22);
+  border-bottom: 1px solid rgba(186, 215, 151, 0.25);
 }
 
 .vfoot-cols a {
   display: inline-block;
   font-size: 13.5px;
   font-weight: 500;
-  color: rgba(232, 239, 255, 0.9);
+  color: rgba(247, 243, 235, 0.88);
   text-decoration: none;
   transition: color 0.18s ease, transform 0.18s ease;
 }
 
 .vfoot-cols a:hover {
-  color: #ffffff;
+  color: #BAD797;
   transform: translateX(3px);
 }
 
@@ -1484,7 +1486,7 @@ html {
   right: 0;
   top: 6%;
   height: 1px;
-  background: rgba(186, 204, 245, 0.26);
+  background: rgba(226, 114, 147, 0.3);
   transform-origin: left center;
   transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1502,7 +1504,7 @@ html {
   width: 1px;
   height: 9px;
   transform: translateY(-4px);
-  background: rgba(186, 204, 245, 0.6);
+  background: rgba(186, 215, 151, 0.65);
 }
 
 .vfoot-guides .lbl {
@@ -1511,7 +1513,7 @@ html {
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: rgba(226, 234, 255, 0.85);
+  color: rgba(234, 219, 185, 0.88);
 }
 
 .vfoot-bottom {
@@ -1521,10 +1523,10 @@ html {
   flex-wrap: wrap;
   gap: 14px;
   padding-top: 20px;
-  border-top: 1px solid rgba(186, 204, 245, 0.22);
+  border-top: 1px solid rgba(226, 114, 147, 0.24);
   font-size: 12.5px;
-  color: rgba(230, 237, 255, 0.86);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.75);
+  color: rgba(247, 243, 235, 0.84);
+  text-shadow: 0 1px 10px rgba(20, 9, 13, 0.85);
 }
 
 .vfoot-bottom nav {
@@ -1535,14 +1537,14 @@ html {
 }
 
 .vfoot-bottom nav a {
-  color: rgba(235, 241, 255, 0.92);
+  color: rgba(247, 243, 235, 0.9);
   font-weight: 500;
   text-decoration: none;
   transition: color 0.15s ease;
 }
 
 .vfoot-bottom nav a:hover {
-  color: #ffffff;
+  color: #BAD797;
 }
 
 /* Smooth Arrow Animations Across All Buttons & CTA Links */
