@@ -27,6 +27,8 @@ model User {
   customModes     CustomMode[]
   userPreferences UserPreferences?
   billingOrders   BillingOrder[]
+  notifications   Notification[]
+  emailLogs       EmailDispatchLog[]
 
   @@map("users")
 }
@@ -175,6 +177,11 @@ model UserPreferences {
   defaultModelId      String?  @map("default_model_id")
   autoSave            Boolean  @default(true) @map("auto_save")
   theme               String   @default("light")
+  emailQuotaAlerts    Boolean  @default(true) @map("email_quota_alerts")
+  emailProductUpdates Boolean  @default(true) @map("email_product_updates")
+  emailOffers         Boolean  @default(true) @map("email_offers")
+  inAppNotifications  Boolean  @default(true) @map("in_app_notifications")
+  unsubscribeToken    String?  @unique @map("unsubscribe_token")
   updatedAt           DateTime @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -205,4 +212,48 @@ model BillingOrder {
   @@index([userId])
   @@index([userId, createdAt])
   @@map("billing_orders")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  category  String    @default("system")
+  eventKey  String    @map("event_key")
+  dedupeKey String?   @map("dedupe_key")
+  title     String
+  message   String    @db.Text
+  ctaLabel  String?   @map("cta_label")
+  ctaUrl    String?   @map("cta_url")
+  isRead    Boolean   @default(false) @map("is_read")
+  readAt    DateTime? @map("read_at")
+  metadata  Json?
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model EmailDispatchLog {
+  id             String   @id @default(uuid())
+  userId         String?  @map("user_id")
+  recipientEmail String   @map("recipient_email")
+  stream         String   @default("transactional")
+  eventType      String   @map("event_type")
+  dedupeKey      String?  @map("dedupe_key")
+  subject        String
+  status         String   @default("sent")
+  provider       String   @default("none")
+  errorMessage   String?  @map("error_message") @db.Text
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([recipientEmail, dedupeKey])
+  @@index([userId, createdAt])
+  @@index([eventType, createdAt])
+  @@map("email_dispatch_logs")
 }

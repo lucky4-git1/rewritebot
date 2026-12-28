@@ -5,6 +5,8 @@ import { getRedisClient } from '../config/redis';
 import { logger } from '../config/logger';
 import { RateLimitError, ValidationError } from '../utils/errors';
 import { resolveEffectivePlan } from '../modules/billing/billing.plans';
+import { dispatchUserEvent } from '../modules/notifications/notificationDispatcher';
+import { buildQuotaAlertEmail } from '../modules/mailer/mailer.templates';
 
 export interface FreeTierQuotaStatus {
   enabled: boolean;
@@ -265,6 +267,68 @@ export class FreeTierQuotaService {
   }
 
   /**
+   * Fire non-blocking in-app notification + auto-email at 80% warning and 100% exhaustion.
+   */
+  private notifyQuotaMilestone(
+    userId: string,
+    used: number,
+    limit: number,
+    dayKey: string,
+    resetAt: string
+  ): void {
+    const warningAt = Math.max(1, Math.ceil(limit * 0.8));
+    if (used >= limit) {
+      void dispatchUserEvent({
+        userId,
+        category: 'quota',
+        eventKey: 'quota.exhausted',
+        dedupeKey: `quota_exhausted_${dayKey}`,
+        title: `Daily Limit Completed (${limit}/${limit})`,
+        message: `You've used all ${limit} built-in Llama 3.3 70B requests for today. Resets at 00:00 UTC — upgrade for up to 2,500/day or connect your own BYOK key.`,
+        ctaLabel: 'Upgrade Plan',
+        ctaUrl: '/billing?plan=pro',
+        channels: { inApp: true, email: true },
+        metadata: { used: Math.min(used, limit), limit, resetAt },
+        buildEmail: ({ name, unsubscribeUrl }) => ({
+          ...buildQuotaAlertEmail({
+            name,
+            used: Math.min(used, limit),
+            limit,
+            exhausted: true,
+            resetAt,
+            unsubscribeUrl,
+          }),
+          stream: 'transactional',
+        }),
+      });
+    } else if (used === warningAt) {
+      void dispatchUserEvent({
+        userId,
+        category: 'quota',
+        eventKey: 'quota.warning_80',
+        dedupeKey: `quota_80_${dayKey}`,
+        title: `80% of Daily Quota Used (${used}/${limit})`,
+        message: `You have ${Math.max(0, limit - used)} built-in Llama 3.3 70B requests left before 00:00 UTC.`,
+        ctaLabel: 'View Plans',
+        ctaUrl: '/billing?plan=pro',
+        channels: { inApp: true, email: true },
+        metadata: { used, limit, resetAt },
+        buildEmail: ({ name, unsubscribeUrl }) => ({
+          ...buildQuotaAlertEmail({
+            name,
+            used,
+            limit,
+            exhausted: false,
+            resetAt,
+            unsubscribeUrl,
+          }),
+          stream: 'transactional',
+        }),
+      });
+    }
+  }
+
+  /**
    * Enforce and consume 1 request unit from the user's daily free tier allowance.
    * Throws RateLimitError if daily limit is exhausted.
    */
@@ -279,7 +343,7 @@ export class FreeTierQuotaService {
       throw new RateLimitError('Please sign in to use the built-in free AI tier.');
     }
 
-    const { dayKey, ttlSeconds } = this.getUtcDayInfo();
+    const { dayKey, ttlSeconds, resetAt } = this.getUtcDayInfo();
     const limit = await this.getUserDailyLimit(userId);
     const key = this.getRedisQuotaKey(userId, dayKey);
 
@@ -290,6 +354,7 @@ export class FreeTierQuotaService {
         const currentCount = currentRaw ? parseInt(currentRaw, 10) || 0 : 0;
 
         if (currentCount >= limit) {
+          this.notifyQuotaMilestone(userId, currentCount, limit, dayKey, resetAt);
           throw new RateLimitError(
             `Daily free tier limit reached (${limit}/${limit} requests). Your allowance resets at 00:00 UTC — or add your own free Groq/OpenRouter/Cloudflare key under AI Providers for unlimited access.`
           );
@@ -304,6 +369,7 @@ export class FreeTierQuotaService {
             await redis.expire(key, ttlSeconds);
           }
         }
+        this.notifyQuotaMilestone(userId, newCount, limit, dayKey, resetAt);
         return;
       } catch (error) {
         if (error instanceof RateLimitError) {
@@ -313,7 +379,15 @@ export class FreeTierQuotaService {
       }
     }
 
-    await this.consumePostgresQuota(userId, dayKey, limit);
+    try {
+      const nextCount = await this.consumePostgresQuota(userId, dayKey, limit);
+      this.notifyQuotaMilestone(userId, nextCount, limit, dayKey, resetAt);
+    } catch (error) {
+      if (error instanceof RateLimitError) {
+        this.notifyQuotaMilestone(userId, limit, limit, dayKey, resetAt);
+      }
+      throw error;
+    }
   }
 
   /**

@@ -7,6 +7,11 @@ import { RegisterInput, LoginInput } from '@rewritebot/shared';
 import { config } from '../../config';
 import { FastifyInstance } from 'fastify';
 import { freeTierQuotaService } from '../../ai/FreeTierQuotaService';
+import {
+  dispatchUserEvent,
+  ensureUserPreferencesWithToken,
+} from '../notifications/notificationDispatcher';
+import { buildWelcomeEmail } from '../mailer/mailer.templates';
 
 export class AuthService {
   private fastify?: FastifyInstance;
@@ -53,20 +58,29 @@ export class AuthService {
       },
     });
 
-    // Create default preferences
-    await prisma.userPreferences.create({
-      data: {
-        userId: user.id,
-        defaultMode: 'standard',
-        defaultLanguage: 'en',
-        defaultSynonymLevel: 2,
-        autoSave: true,
-        theme: 'light',
-      },
-    });
+    // Create default preferences (opted-in defaults + unsubscribe token)
+    await ensureUserPreferencesWithToken(user.id).catch(() => {});
 
     // Auto-provision built-in free tier provider so non-technical users can start immediately
     await freeTierQuotaService.ensureFreeTierProviderForUser(user.id).catch(() => {});
+
+    // Dispatch non-blocking welcome notification + auto-email
+    void dispatchUserEvent({
+      userId: user.id,
+      category: 'system',
+      eventKey: 'auth.welcome',
+      dedupeKey: `welcome_${user.id}`,
+      title: 'Welcome to RewriteBot Studio!',
+      message: `Your account includes ${config.cloudflare.dailyUserLimit} free Llama 3.3 70B rewrites/day plus unlimited BYOK & local Ollama.`,
+      ctaLabel: 'Configure Providers',
+      ctaUrl: '/providers',
+      channels: { inApp: true, email: true },
+      forceEmail: true,
+      buildEmail: ({ name }) => ({
+        ...buildWelcomeEmail({ name, dailyLimit: config.cloudflare.dailyUserLimit }),
+        stream: 'transactional',
+      }),
+    });
 
     // Generate tokens
     const refreshToken = generateToken(64);

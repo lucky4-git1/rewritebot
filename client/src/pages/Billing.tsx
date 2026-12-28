@@ -20,6 +20,7 @@ import type {
 } from '@rewritebot/shared';
 import { BrandLogo } from '../components/BrandLogo';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { NotificationBell } from '../components/notifications/NotificationBell';
 import { SquishyPricing, DEFAULT_PRICING_PLANS } from '../components/ui/squishy-pricing';
 import { ReceiptPrinter, type ReceiptItem } from '../components/ui/receipt-printer';
 import { PaymentSuccessModal } from '../components/billing/PaymentSuccessModal';
@@ -371,6 +372,7 @@ export function Billing() {
           </div>
 
           <div className="flex items-center gap-3">
+            <NotificationBell />
             <ThemeToggle showLabel={false} />
             {!isAuthenticated ? (
               <Link

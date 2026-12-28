@@ -1,5 +1,6 @@
 import { BrandLogo } from '../components/BrandLogo';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
@@ -357,6 +358,7 @@ export function Providers() {
           >
             Plans & Billing
           </button>
+          <NotificationBell />
           <ThemeToggle />
           <span className="hide-on-mobile" style={{ fontSize: '13px', color: 'var(--rb-text-secondary)' }}>{user?.email}</span>
           <button

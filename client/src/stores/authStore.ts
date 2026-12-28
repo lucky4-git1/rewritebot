@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { User } from '@rewritebot/shared';
 import { authService, RegisterData, LoginData } from '../services/auth.service';
 import { apiClient } from '../services/api';
+import { useNotificationsStore } from './notificationsStore';
 
 interface AuthState {
   user: User | null;
@@ -65,14 +66,10 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ isLoading: true });
     try {
       await authService.logout();
-      set({
-        user: null,
-        isAuthenticated: false,
-        isLoading: false,
-        error: null,
-      });
-    } catch (error) {
+    } catch {
       // Clear local state even if server request fails
+    } finally {
+      useNotificationsStore.getState().reset();
       set({
         user: null,
         isAuthenticated: false,

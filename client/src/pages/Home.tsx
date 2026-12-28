@@ -1,10 +1,12 @@
 import { BrandLogo } from '../components/BrandLogo';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { useEditorStore } from '../stores/editorStore';
 import { useThemeStore } from '../stores/themeStore';
+import { useNotificationsStore } from '../stores/notificationsStore';
 import { apiClient } from '../services/api';
 import { computeWordDiff, DiffToken, lookupSynonyms } from '../utils/wordDiff';
 import { ExportFormat } from '../utils/export';
@@ -194,6 +196,7 @@ export function Home() {
         params: { _t: Date.now() },
       });
       setFreeTier(ft);
+      void useNotificationsStore.getState().fetchNotifications();
     } catch {
       // Optional endpoint - ignore safely
     }
@@ -1344,6 +1347,7 @@ export function Home() {
 
         {/* Desktop User Profile & Actions */}
         <div className="show-on-desktop hide-on-mobile" style={{ alignItems: 'center', gap: '14px' }}>
+          <NotificationBell />
           <ThemeToggle />
           <button
             onClick={toggleHistory}
@@ -1443,6 +1447,7 @@ export function Home() {
 
         {/* Mobile Hamburger Button */}
         <div className="show-on-mobile hide-on-desktop" style={{ display: 'none', alignItems: 'center', gap: '10px' }}>
+          <NotificationBell />
           {providers.length === 0 && (
             <button
               onClick={() => navigate('/providers')}

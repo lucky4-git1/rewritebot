@@ -13,6 +13,11 @@ import { documentsRoutes } from './modules/documents/documents.routes';
 import { historyRoutes } from './modules/history/history.routes';
 import { toolsRoutes } from './modules/tools/tools.routes';
 import { billingRoutes } from './modules/billing/billing.routes';
+import { notificationsRoutes } from './modules/notifications/notifications.routes';
+import { dispatchUserEvent } from './modules/notifications/notificationDispatcher';
+import { buildPlanExpiringEmail } from './modules/mailer/mailer.templates';
+import { getPlanById } from './modules/billing/billing.plans';
+import { prisma } from './database/prisma';
 import { errorHandler } from './middleware/errorHandler';
 import { initializeProviders } from './ai/initProviders';
 
@@ -87,6 +92,9 @@ async function registerRoutes() {
       // Billing & Razorpay routes
       await fastify.register(billingRoutes, { prefix: '/billing' });
 
+      // Notifications & Auto-Mailer routes
+      await fastify.register(notificationsRoutes, { prefix: '/notifications' });
+
       // Health check for API
       fastify.get('/health', async () => ({
         status: 'ok',
@@ -124,11 +132,58 @@ server.get('/', async (request, reply) => {
   };
 });
 
+async function checkExpiringSubscriptions() {
+  try {
+    const now = new Date();
+    const soon = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const expiringUsers = await prisma.user.findMany({
+      where: {
+        planTier: { in: ['pro', 'studio'] },
+        planExpiresAt: { gt: now, lte: soon },
+      },
+      select: { id: true, planTier: true, planExpiresAt: true },
+      take: 200,
+    });
+
+    for (const u of expiringUsers) {
+      if (!u.planExpiresAt) continue;
+      const plan = getPlanById(u.planTier);
+      const planName = plan?.name || u.planTier.toUpperCase();
+      const expiryKey = u.planExpiresAt.toISOString().slice(0, 10);
+      await dispatchUserEvent({
+        userId: u.id,
+        category: 'billing',
+        eventKey: 'billing.expiring_soon',
+        dedupeKey: `expiring_${u.planTier}_${expiryKey}`,
+        title: `${planName} Plan Expires Soon`,
+        message: `Your ${planName} subscription expires on ${u.planExpiresAt.toUTCString()}. Renew in Billing to keep your expanded daily allowance.`,
+        ctaLabel: 'Renew Plan',
+        ctaUrl: `/billing?plan=${u.planTier}`,
+        channels: { inApp: true, email: true },
+        forceEmail: true,
+        buildEmail: ({ name }) => ({
+          ...buildPlanExpiringEmail({
+            name,
+            planName,
+            expiresAt: u.planExpiresAt!.toISOString(),
+          }),
+          stream: 'transactional',
+        }),
+      });
+    }
+  } catch (err) {
+    logger.warn('Subscription expiry reminder scan failed:', err);
+  }
+}
+
+let expiryTimer: NodeJS.Timeout | null = null;
+
 // Graceful shutdown
 async function gracefulShutdown(signal: string) {
   logger.info(`${signal} received, starting graceful shutdown...`);
 
   try {
+    if (expiryTimer) clearInterval(expiryTimer);
     await server.close();
     await disconnectDatabase();
     await disconnectRedis();
@@ -170,6 +225,11 @@ async function start() {
     logger.info(`🚀 Server running on ${config.app.apiUrl}`);
     logger.info(`📝 Environment: ${config.env}`);
     logger.info(`📚 API Documentation: ${config.app.apiUrl}/api/v1`);
+
+    // Run subscription expiry reminder check on boot (delayed 30s) and every 6 hours
+    setTimeout(() => void checkExpiringSubscriptions(), 30000).unref();
+    expiryTimer = setInterval(() => void checkExpiringSubscriptions(), 6 * 60 * 60 * 1000);
+    expiryTimer.unref();
   } catch (error) {
     logger.error('Failed to start server:', error);
     process.exit(1);

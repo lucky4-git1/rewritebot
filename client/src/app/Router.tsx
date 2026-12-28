@@ -8,6 +8,7 @@ const Register = lazy(() => import('../pages/Register').then((m) => ({ default: 
 const Home = lazy(() => import('../pages/Home').then((m) => ({ default: m.Home })));
 const Providers = lazy(() => import('../pages/Providers').then((m) => ({ default: m.Providers })));
 const Billing = lazy(() => import('../pages/Billing').then((m) => ({ default: m.Billing })));
+const Campaigns = lazy(() => import('../pages/Campaigns').then((m) => ({ default: m.Campaigns })));
 
 function RouteFallback() {
   return (
@@ -123,6 +124,14 @@ export function AppRouter() {
           element={
             <PrivateRoute>
               <Providers />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/campaigns"
+          element={
+            <PrivateRoute>
+              <Campaigns />
             </PrivateRoute>
           }
         />

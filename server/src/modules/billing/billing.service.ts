@@ -18,6 +18,7 @@ import { AppError, NotFoundError, ValidationError } from '../../utils/errors';
 import { BILLING_PLANS, getPlanById, resolveEffectivePlan } from './billing.plans';
 import { freeTierQuotaService } from '../../ai/FreeTierQuotaService';
 import { sendReceiptEmail } from './receiptMailer';
+import { dispatchUserEvent } from '../notifications/notificationDispatcher';
 
 const PLAN_DURATION_DAYS = 30;
 const INR_TAX_RATE = 0.18;
@@ -284,6 +285,18 @@ export class BillingService {
       planExpiresAt: nextExpiresAt.toISOString(),
     });
 
+    void dispatchUserEvent({
+      userId,
+      category: 'billing',
+      eventKey: 'billing.plan.verified',
+      dedupeKey: `billing_paid_${mappedOrder.id}`,
+      title: `${planSpec.name} Plan Activated`,
+      message: `Your ${planSpec.name} plan (${effective.dailyManagedLimit.toLocaleString()} daily requests) is active and your receipt was issued.`,
+      ctaLabel: 'View Receipt',
+      ctaUrl: `/billing?plan=${planSpec.id}`,
+      channels: { inApp: true, email: false },
+    });
+
     return {
       verified: true,
       planTier: effective.planTier,
@@ -341,6 +354,18 @@ export class BillingService {
       order: mappedOrder,
       plan: freePlan,
       planExpiresAt: null,
+    });
+
+    void dispatchUserEvent({
+      userId: user.id,
+      category: 'billing',
+      eventKey: 'billing.plan.free_activated',
+      dedupeKey: `billing_free_${mappedOrder.id}`,
+      title: 'Starter Free Receipt Issued',
+      message: `Starter Free (${effective.dailyManagedLimit}/day managed Llama 3.3 70B + unlimited BYOK) is ready and receipt ${freeReceiptRef} was generated.`,
+      ctaLabel: 'Open Billing',
+      ctaUrl: '/billing?plan=free',
+      channels: { inApp: true, email: false },
     });
 
     return {

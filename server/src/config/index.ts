@@ -72,6 +72,11 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   EMAIL_FROM: z.string().default('RewriteBot Studio <billing@rewritebot.app>'),
+  EMAIL_MARKETING_FROM: z.string().optional(),
+
+  // Admin Campaign Broadcast Auth
+  ADMIN_API_KEY: z.string().optional(),
+  ADMIN_EMAILS: z.string().optional(),
 });
 
 export const DEFAULT_CLOUDFLARE_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -188,9 +193,18 @@ export const config = {
     smtpUser: parsed.data.SMTP_USER?.trim() || '',
     smtpPass: parsed.data.SMTP_PASS?.trim() || '',
     from: parsed.data.EMAIL_FROM.trim(),
+    marketingFrom: parsed.data.EMAIL_MARKETING_FROM?.trim() || parsed.data.EMAIL_FROM.trim(),
     isConfigured: Boolean(
       parsed.data.RESEND_API_KEY?.trim() ||
         (parsed.data.SMTP_HOST?.trim() && parsed.data.SMTP_USER?.trim() && parsed.data.SMTP_PASS?.trim())
     ),
+  },
+
+  admin: {
+    apiKey: parsed.data.ADMIN_API_KEY?.trim() || '',
+    emails: (parsed.data.ADMIN_EMAILS || '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
   },
 } as const;

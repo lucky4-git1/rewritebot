@@ -1,8 +1,6 @@
-import axios from 'axios';
-import nodemailer from 'nodemailer';
 import type { BillingOrderSummary, BillingPlanSpec, EmailReceiptStatus } from '@rewritebot/shared';
-import { config } from '../../config';
-import { logger } from '../../config/logger';
+import { prisma } from '../../database/prisma';
+import { sendEmailMessage } from '../mailer/mailer.transport';
 
 interface SendReceiptInput {
   recipientName: string;
@@ -147,87 +145,32 @@ function buildReceiptEmail(input: SendReceiptInput): { subject: string; html: st
 
 export async function sendReceiptEmail(input: SendReceiptInput): Promise<EmailReceiptStatus> {
   const { subject, html, text } = buildReceiptEmail(input);
+  const res = await sendEmailMessage({
+    to: input.recipientEmail,
+    subject,
+    html,
+    text,
+    stream: 'transactional',
+  });
 
-  if (config.email.resendApiKey) {
-    try {
-      await axios.post(
-        'https://api.resend.com/emails',
-        {
-          from: config.email.from,
-          to: [input.recipientEmail],
-          subject,
-          html,
-          text,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${config.email.resendApiKey}`,
-            'Content-Type': 'application/json',
-          },
-          timeout: 12000,
-        }
-      );
-
-      logger.info(`Receipt email sent via Resend to ${input.recipientEmail} for order ${input.order.razorpayOrderId}`);
-      return {
-        sent: true,
+  await prisma.emailDispatchLog
+    .create({
+      data: {
         recipientEmail: input.recipientEmail,
-        provider: 'resend',
-      };
-    } catch (err: any) {
-      const reason = err?.response?.data?.message || err?.message || 'Resend API failed';
-      logger.warn(`Failed to send receipt via Resend to ${input.recipientEmail}:`, reason);
-      return {
-        sent: false,
-        recipientEmail: input.recipientEmail,
-        provider: 'resend',
-        reason,
-      };
-    }
-  }
-
-  if (config.email.smtpHost && config.email.smtpUser && config.email.smtpPass) {
-    try {
-      const transporter = nodemailer.createTransport({
-        host: config.email.smtpHost,
-        port: config.email.smtpPort,
-        secure: config.email.smtpSecure,
-        auth: {
-          user: config.email.smtpUser,
-          pass: config.email.smtpPass,
-        },
-      });
-
-      await transporter.sendMail({
-        from: config.email.from,
-        to: input.recipientEmail,
+        stream: 'transactional',
+        eventType: input.order.planId === 'free' ? 'billing.receipt.free' : 'billing.receipt.paid',
         subject,
-        text,
-        html,
-      });
-
-      logger.info(`Receipt email sent via SMTP to ${input.recipientEmail} for order ${input.order.razorpayOrderId}`);
-      return {
-        sent: true,
-        recipientEmail: input.recipientEmail,
-        provider: 'smtp',
-      };
-    } catch (err: any) {
-      const reason = err?.message || 'SMTP sendMail failed';
-      logger.warn(`Failed to send receipt via SMTP to ${input.recipientEmail}:`, reason);
-      return {
-        sent: false,
-        recipientEmail: input.recipientEmail,
-        provider: 'smtp',
-        reason,
-      };
-    }
-  }
+        status: res.sent ? 'sent' : 'failed',
+        provider: res.provider,
+        errorMessage: res.reason ?? null,
+      },
+    })
+    .catch(() => {});
 
   return {
-    sent: false,
+    sent: res.sent,
     recipientEmail: input.recipientEmail,
-    provider: 'none',
-    reason: 'Email delivery is not configured on the server (set RESEND_API_KEY or SMTP_HOST/SMTP_USER/SMTP_PASS).',
+    provider: res.provider,
+    reason: res.reason,
   };
 }
