@@ -134,7 +134,7 @@ export const Component: React.FC<SquishyPricingProps> = ({
 
   return (
     <div className="mx-auto grid w-full max-w-[1080px] grid-cols-1 justify-items-center gap-6 lg:grid-cols-3">
-      {plans.map((plan, index) => {
+      {plans.map((plan) => {
         const theme = CARD_THEMES[plan.id] || CARD_THEMES.pro;
         const priceNumber = currency === "INR" ? plan.monthlyPriceInr : plan.monthlyPriceUsd;
         const symbol = currency === "INR" ? "₹" : "$";
@@ -146,7 +146,6 @@ export const Component: React.FC<SquishyPricingProps> = ({
         return (
           <PricingCard
             key={plan.id}
-            index={index}
             popular={Boolean(plan.popular)}
             label={isCurrent ? `${plan.name} · Active` : plan.badge}
             title={plan.name}
@@ -171,7 +170,6 @@ export const Component: React.FC<SquishyPricingProps> = ({
 export const SquishyPricing = Component;
 
 interface PricingCardProps {
-  index: number;
   popular: boolean;
   label: string;
   title: string;
@@ -189,7 +187,6 @@ interface PricingCardProps {
 }
 
 const PricingCard: React.FC<PricingCardProps> = ({
-  index,
   popular,
   label,
   title,
@@ -209,12 +206,10 @@ const PricingCard: React.FC<PricingCardProps> = ({
 
   return (
     <motion.div
-      initial={reduceMotion ? undefined : { opacity: 0, y: 16 }}
-      whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
+      initial={false}
       whileHover={reduceMotion ? undefined : "hover"}
       whileTap={reduceMotion ? undefined : { scale: 0.99 }}
-      transition={{ duration: 0.4, delay: index * 0.06, ease: SPRING_EASE }}
+      transition={{ duration: 0.35, ease: SPRING_EASE }}
       variants={reduceMotion ? undefined : { hover: { y: -5, scale: 1.018 } }}
       onClick={onAction}
       style={{ backgroundImage: theme.gradientCss }}

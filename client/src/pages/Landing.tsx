@@ -30,7 +30,7 @@ export function Landing() {
         background: 'var(--rb-background)',
         color: 'var(--rb-text)',
         fontFamily: 'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        overflowX: 'hidden',
+        overflowX: 'clip',
         position: 'relative',
         transition: 'background-color 0.25s ease, color 0.25s ease',
       }}

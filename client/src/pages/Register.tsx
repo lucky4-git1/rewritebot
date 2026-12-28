@@ -1,5 +1,5 @@
 import { useState, FormEvent } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { apiClient } from '../services/api';
 import {
@@ -27,6 +27,8 @@ export function Register() {
 
   const register = useAuthStore((state) => state.register);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTarget = searchParams.get('redirect');
 
   // Password strength checks
   const hasMinLength = password.length >= 8;
@@ -47,7 +49,11 @@ export function Register() {
 
     try {
       await register({ name, email, password });
-      navigate('/app');
+      const safeTarget =
+        redirectTarget && redirectTarget.startsWith('/') && !redirectTarget.startsWith('//')
+          ? redirectTarget
+          : '/app';
+      navigate(safeTarget);
     } catch (err: any) {
       setError(apiClient.handleError(err) || 'Registration failed');
     } finally {
@@ -422,7 +428,7 @@ export function Register() {
         {/* Sign In Link */}
         <div style={{ textAlign: 'center' }}>
           <Link
-            to="/login"
+            to={redirectTarget ? `/login?redirect=${encodeURIComponent(redirectTarget)}` : '/login'}
             style={{
               display: 'inline-flex',
               alignItems: 'center',

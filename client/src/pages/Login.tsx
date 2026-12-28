@@ -313,7 +313,7 @@ export function Login() {
         {/* Create Account Link */}
         <div style={{ textAlign: 'center' }}>
           <Link
-            to="/register"
+            to={redirectTarget ? `/register?redirect=${encodeURIComponent(redirectTarget)}` : '/register'}
             style={{
               display: 'inline-flex',
               alignItems: 'center',

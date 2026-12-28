@@ -257,7 +257,8 @@ export const StickyScrollStory: React.FC<StickyScrollStoryProps> = ({ isDark = f
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      gap: '8px',
+                      flexWrap: 'wrap',
+                      gap: '6px 8px',
                       marginBottom: '4px',
                     }}
                   >

@@ -454,7 +454,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
           {/* Compact Mode Switcher Bar */}
           <div
             style={{
-              padding: '6px 8px',
+              padding: '5px 7px',
               marginBottom: '6px',
               borderRadius: '10px',
               background: 'var(--rb-surface)',
@@ -463,11 +463,12 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              flexWrap: 'wrap',
               gap: '4px',
+              overflowX: 'auto',
             }}
+            className="no-scrollbar"
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
               {(['standard', 'academic', 'executive', 'creative'] as const).map((modeId) => {
                 const isActive = currentMode === modeId;
                 return (
@@ -477,12 +478,13 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                     aria-pressed={isActive}
                     onClick={() => handleModeSwitch(modeId)}
                     style={{
-                      padding: '4px 8px',
+                      padding: '4px 7px',
                       borderRadius: '6px',
                       border: 'none',
-                      fontSize: '11px',
+                      fontSize: '10.5px',
                       fontWeight: isActive ? 700 : 500,
                       cursor: 'pointer',
+                      whiteSpace: 'nowrap',
                       background: isActive ? (isDark ? '#380d19' : '#670626') : 'transparent',
                       color: isActive ? '#FAF6EF' : 'var(--rb-text-secondary)',
                       transition: 'background-color 0.15s ease, color 0.15s ease',
@@ -510,6 +512,8 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                 fontSize: '10.5px',
                 fontWeight: 600,
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}
             >
               <RotateCcw size={10} />
@@ -558,8 +562,8 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '6px',
-                        marginBottom: '4px',
-                        paddingBottom: '4px',
+                        marginBottom: '3px',
+                        paddingBottom: '3px',
                         borderBottom: '1px solid #e6decb',
                         fontSize: '9px',
                         fontWeight: 700,
@@ -578,10 +582,10 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                       className="typewriter-input-clamp"
                       title={activeModeData.sourceText}
                       style={{
-                        fontSize: '10px',
-                        lineHeight: 1.35,
+                        fontSize: '9.5px',
+                        lineHeight: 1.3,
                         color: '#7c726f',
-                        marginBottom: '5px',
+                        marginBottom: '4px',
                         fontStyle: 'italic',
                       }}
                     >
@@ -591,10 +595,10 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                     <div
                       className="font-serif"
                       style={{
-                        fontSize: 'clamp(11.5px, min(1.3vw, 1.85vh), 13.5px)',
-                        lineHeight: 1.46,
+                        fontSize: 'clamp(11px, min(1.22vw, 1.72vh), 13.2px)',
+                        lineHeight: 1.4,
                         color: '#1e191a',
-                        minHeight: '44px',
+                        minHeight: '36px',
                       }}
                     >
                       “

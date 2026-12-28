@@ -406,7 +406,7 @@ export function ReceiptPrinter({
       </motion.div>
 
       {/* ------------------------------- Warm Cream Receipt Paper ------------------------------- */}
-      <div className="relative -mt-[19px] px-[36px]" style={{ clipPath: "inset(0 -80px -260px -80px)" }}>
+      <div className="relative -mt-[19px] px-[20px] sm:px-[34px]" style={{ clipPath: "inset(0 -80px -260px -80px)" }}>
         <motion.div
           role="group"
           aria-label={`Receipt from ${store}`}
@@ -425,7 +425,7 @@ export function ReceiptPrinter({
           <div className="[filter:drop-shadow(0_1px_1px_rgba(37,31,32,0.18))_drop-shadow(0_16px_16px_rgba(37,31,32,0.18))]">
             {!cut && <span aria-hidden className="absolute inset-x-0 -top-12 h-[49px] bg-[#f2ebe0]" />}
             <div
-              className="relative bg-[linear-gradient(180deg,#f2ebe0,#fffdf8_40%,#F7F3EB)] px-5 pb-8 pt-7 font-mono text-[12px] leading-[19px] text-[#251F20]"
+              className="relative bg-[linear-gradient(180deg,#f2ebe0,#fffdf8_40%,#F7F3EB)] px-4 pb-8 pt-7 font-mono text-[11px] leading-[18px] text-[#251F20] sm:px-5 sm:text-[12px] sm:leading-[19px]"
               style={
                 cut
                   ? {
@@ -435,14 +435,14 @@ export function ReceiptPrinter({
                   : { mask: `${TEETH_DOWN} 50%/9px 100%`, WebkitMask: `${TEETH_DOWN} 50%/9px 100%` }
               }
             >
-              <p className="m-0 text-center font-sans text-[17px] font-bold leading-6 tracking-[-0.02em] text-[#670626]">
+              <p className="m-0 text-center font-sans text-[16px] font-bold leading-6 tracking-[-0.02em] text-[#670626] sm:text-[17px]">
                 {store}
               </p>
-              <p className="m-0 mt-0.5 text-center text-[11px] text-[#5a5052]">{address}</p>
+              <p className="m-0 mt-0.5 truncate text-center text-[10.5px] text-[#5a5052] sm:text-[11px]">{address}</p>
               <div className={rule} />
-              <p className={cn(line, "m-0")}>
-                <span>Ref {orderNumber}</span>
-                <span>{table}</span>
+              <p className={cn(line, "m-0 text-[10.5px] sm:text-[11.5px]")}>
+                <span className="truncate">Ref {orderNumber}</span>
+                <span className="shrink-0">{table}</span>
               </p>
               <p className="m-0 text-[11px] text-[#5a5052]">{date}</p>
               <div className={rule} />

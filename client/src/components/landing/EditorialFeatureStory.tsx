@@ -262,7 +262,7 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
                 }}
               >
                 <Lock size={10} />
-                <span>{term}</span>
+                <span style={{ wordBreak: 'break-word' }}>{term}</span>
                 <button
                   type="button"
                   onClick={() => handleRemoveTerm(term)}
@@ -289,6 +289,7 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
             <input
               type="text"
               value={termInput}
+              maxLength={40}
               onChange={(e) => setTermInput(e.target.value)}
               placeholder="Lock custom term (e.g. mRNA, ISO-9001)..."
               style={{

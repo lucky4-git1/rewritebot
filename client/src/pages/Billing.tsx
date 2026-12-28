@@ -174,19 +174,19 @@ export function Billing() {
 
     const items: ReceiptItem[] = [
       {
-        name: selectedPlan.id === 'free' ? `${selectedPlan.name} (Forever)` : `${selectedPlan.name} (30d)`,
+        name: selectedPlan.id === 'free' ? `${selectedPlan.name}` : `${selectedPlan.name} (30d)`,
         quantity: 1,
         price: planBaseMajor,
       },
       { name: `${selectedPlan.dailyManagedLimit}/day Llama 3.3`, quantity: 1, price: 0 },
-      { name: 'Unlimited BYOK + Ollama', quantity: 1, price: 0 },
+      { name: 'BYOK + Ollama', quantity: 1, price: 0 },
     ];
 
     return {
       currency,
       taxRate,
       defaultTip: effectiveTipRate,
-      orderNumber: `RB-${selectedPlan.id.toUpperCase()}-PREVIEW`,
+      orderNumber: `RB-${selectedPlan.id.toUpperCase()}-01`,
       table: selectedPlan.id === 'free' ? 'Forever' : 'Monthly',
       date: new Date().toLocaleDateString('en-US', {
         month: 'short',
@@ -340,6 +340,7 @@ export function Billing() {
         minHeight: '100vh',
         background: 'var(--rb-background)',
         color: 'var(--rb-text)',
+        overflowX: 'clip',
         fontFamily: 'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       }}
     >
