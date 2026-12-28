@@ -1,5 +1,5 @@
 import { useState, FormEvent } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { apiClient } from '../services/api';
 import {
@@ -24,6 +24,8 @@ export function Login() {
 
   const login = useAuthStore((state) => state.login);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTarget = searchParams.get('redirect');
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -32,7 +34,9 @@ export function Login() {
 
     try {
       await login({ email, password });
-      navigate('/app');
+      const safeTarget =
+        redirectTarget && redirectTarget.startsWith('/') ? redirectTarget : '/app';
+      navigate(safeTarget);
     } catch (err: any) {
       setError(apiClient.handleError(err) || 'Invalid email or password');
     } finally {

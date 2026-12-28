@@ -19,6 +19,7 @@
     "@tiptap/starter-kit": "^2.1.13",
     "axios": "^1.6.5",
     "bootstrap": "^5.3.2",
+    "clsx": "^2.1.1",
     "docx": "^8.5.0",
     "file-saver": "^2.0.5",
     "framer-motion": "^10.18.0",
@@ -28,6 +29,7 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.21.1",
+    "tailwind-merge": "^3.7.3",
     "zustand": "^4.4.7"
   },
   "devDependencies": {
@@ -38,9 +40,12 @@
     "@typescript-eslint/eslint-plugin": "^6.17.0",
     "@typescript-eslint/parser": "^6.17.0",
     "@vitejs/plugin-react": "^4.2.1",
+    "autoprefixer": "^10.7.1",
     "eslint": "^8.56.0",
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-plugin-react-refresh": "^0.4.5",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^3.4.19",
     "typescript": "^5.3.3",
     "vite": "^5.0.11"
   }

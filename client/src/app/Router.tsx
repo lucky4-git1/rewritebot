@@ -7,6 +7,7 @@ const Login = lazy(() => import('../pages/Login').then((m) => ({ default: m.Logi
 const Register = lazy(() => import('../pages/Register').then((m) => ({ default: m.Register })));
 const Home = lazy(() => import('../pages/Home').then((m) => ({ default: m.Home })));
 const Providers = lazy(() => import('../pages/Providers').then((m) => ({ default: m.Providers })));
+const Billing = lazy(() => import('../pages/Billing').then((m) => ({ default: m.Billing })));
 
 function RouteFallback() {
   return (
@@ -55,15 +56,24 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  return !isAuthenticated ? <>{children}</> : <Navigate to="/app" replace />;
+  let fallbackDest = '/app';
+  if (typeof window !== 'undefined') {
+    const param = new URLSearchParams(window.location.search).get('redirect');
+    if (param && param.startsWith('/') && !param.startsWith('//')) {
+      fallbackDest = param;
+    }
+  }
+
+  return !isAuthenticated ? <>{children}</> : <Navigate to={fallbackDest} replace />;
 }
 
 export function AppRouter() {
   return (
     <Suspense fallback={<RouteFallback />}>
       <Routes>
-        {/* Public Landing Page */}
+        {/* Public Landing & Billing Pages */}
         <Route path="/" element={<Landing />} />
+        <Route path="/billing" element={<Billing />} />
 
         {/* Auth routes */}
         <Route

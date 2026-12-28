@@ -3,13 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
   ArrowRight,
+  Receipt,
 } from 'lucide-react';
+import type { BillingCurrency } from '@rewritebot/shared';
 import { useThemeStore } from '../stores/themeStore';
 import { LandingNavbar } from '../components/landing/LandingNavbar';
 import { CinematicHero } from '../components/landing/CinematicHero';
 import { StickyScrollStory } from '../components/landing/StickyScrollStory';
 import { ComparisonMatrix } from '../components/landing/ComparisonMatrix';
 import { EditorialFeatureStory } from '../components/landing/EditorialFeatureStory';
+import { SquishyPricing } from '../components/ui/squishy-pricing';
 
 const LandingFooter = lazy(() =>
   import('../components/landing/LandingFooter').then((m) => ({ default: m.LandingFooter }))
@@ -19,6 +22,7 @@ export function Landing() {
   const navigate = useNavigate();
   const isDark = useThemeStore((state) => state.isDark);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [pricingCurrency, setPricingCurrency] = useState<BillingCurrency>('INR');
 
   return (
     <div
@@ -47,6 +51,97 @@ export function Landing() {
 
         {/* 6. EDITORIAL FEATURE STORY (DEMONSTRATIONS ON CANVAS) */}
         <EditorialFeatureStory isDark={isDark} />
+
+        {/* 6B. SQUISHY PRICING SECTION */}
+        <section
+          id="pricing"
+          style={{
+            position: 'relative',
+            padding: 'clamp(44px, 6vw, 68px) 16px',
+            maxWidth: '1240px',
+            margin: '0 auto',
+            zIndex: 1,
+          }}
+        >
+          <div style={{ maxWidth: '780px', margin: '0 auto 36px', textAlign: 'center' }}>
+            <div className="editorial-eyebrow-badge" style={{ marginBottom: '16px' }}>
+              <span>TRANSPARENT PRICING</span>
+            </div>
+            <h2
+              className="editorial-headline"
+              style={{
+                fontSize: 'clamp(30px, 4.3vw, 48px)',
+                fontWeight: 700,
+                lineHeight: 1.1,
+                color: 'var(--rb-text)',
+                margin: '0 auto 12px',
+                letterSpacing: '-0.025em',
+              }}
+            >
+              Free forever with BYOK. Scale when you need cloud speed.
+            </h2>
+            <p style={{ fontSize: '15.5px', color: 'var(--rb-text-secondary)', margin: '0 auto 22px', maxWidth: '580px' }}>
+              Start free with 25 daily Llama 3.3 70B rewrites or unlimited local Ollama, and upgrade seamlessly via Razorpay.
+            </p>
+
+            <div
+              role="group"
+              aria-label="Pricing Currency"
+              className="inline-flex items-center gap-1 rounded-xl border border-[var(--rb-border)] bg-[var(--rb-surface-cream)] p-1"
+            >
+              {(['INR', 'USD'] as const).map((cur) => {
+                const active = pricingCurrency === cur;
+                return (
+                  <button
+                    key={cur}
+                    type="button"
+                    onClick={() => setPricingCurrency(cur)}
+                    className={`cursor-pointer rounded-lg border-0 px-4 py-1.5 text-[12.5px] font-bold transition-colors ${
+                      active
+                        ? 'bg-[#670626] text-[#FAF6EF]'
+                        : 'bg-transparent text-[var(--rb-text-secondary)] hover:text-[var(--rb-text)]'
+                    }`}
+                  >
+                    {cur === 'INR' ? '₹ INR' : '$ USD'}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <SquishyPricing
+            currency={pricingCurrency}
+            compact
+            onSelectPlan={(plan) => {
+              if (plan.id === 'free') navigate('/app');
+              else navigate(`/billing?plan=${plan.id}`);
+            }}
+          />
+
+          <div style={{ marginTop: '24px', textAlign: 'center' }}>
+            <button
+              type="button"
+              onClick={() => navigate('/billing')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 18px',
+                borderRadius: '10px',
+                border: '1px solid var(--rb-border)',
+                background: 'var(--rb-surface)',
+                color: 'var(--rb-text)',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Receipt size={15} color={isDark ? '#BAD797' : '#670626'} />
+              <span>Open Interactive Billing & Thermal Receipt Preview</span>
+              <ArrowRight size={14} />
+            </button>
+          </div>
+        </section>
 
         {/* 7. TYPOGRAPHIC TESTIMONIALS (DIRECTLY ON CANVAS) */}
         <section

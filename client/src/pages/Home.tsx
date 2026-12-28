@@ -39,6 +39,7 @@ import {
   Wand2,
   Languages,
   AlignLeft,
+  CreditCard,
 } from 'lucide-react';
 import { toolsService, PlagiarismCheckResponse, GrammarCheckResponse } from '../services/tools.service';
 import { paraphraseService } from '../services/paraphrase.service';
@@ -1383,6 +1384,25 @@ export function Home() {
             <Settings size={16} /> Providers
           </button>
 
+          <button
+            onClick={() => navigate('/billing')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '8px 14px',
+              border: '1px solid var(--rb-primary-border)',
+              borderRadius: '8px',
+              background: isDark ? 'var(--rb-primary-light)' : '#fbebf0',
+              color: isDark ? '#f48fb1' : '#670626',
+              cursor: 'pointer',
+              fontSize: '13px',
+              fontWeight: 600,
+            }}
+          >
+            <CreditCard size={15} /> Billing
+          </button>
+
           <div style={{ width: '1px', height: '24px', background: 'var(--rb-border)' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -1581,6 +1601,31 @@ export function Home() {
               >
                 <Settings size={18} color="#3b82f6" />
                 <span style={{ color: 'var(--rb-text)' }}>AI Providers Configuration</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  navigate('/billing');
+                }}
+                className="touch-target"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px 14px',
+                  border: '1px solid var(--rb-primary-border)',
+                  borderRadius: '8px',
+                  background: 'var(--rb-primary-light)',
+                  color: 'var(--rb-primary)',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                }}
+              >
+                <CreditCard size={18} />
+                <span>Plans & Razorpay Billing</span>
               </button>
 
               {providers.length > 0 && (

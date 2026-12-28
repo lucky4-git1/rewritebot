@@ -1,3 +1,6 @@
+@tailwind components;
+@tailwind utilities;
+
 /* Reset and Base */
 html,
 body {
@@ -1814,6 +1817,7 @@ a:hover svg.lucide-arrow-up-right {
 #engine,
 #compare,
 #features,
+#pricing,
 #faq {
   scroll-margin-top: 84px;
 }

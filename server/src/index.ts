@@ -12,6 +12,7 @@ import { paraphraseRoutes } from './modules/paraphrase/paraphrase.routes';
 import { documentsRoutes } from './modules/documents/documents.routes';
 import { historyRoutes } from './modules/history/history.routes';
 import { toolsRoutes } from './modules/tools/tools.routes';
+import { billingRoutes } from './modules/billing/billing.routes';
 import { errorHandler } from './middleware/errorHandler';
 import { initializeProviders } from './ai/initProviders';
 
@@ -82,6 +83,9 @@ async function registerRoutes() {
 
       // Tools routes
       await fastify.register(toolsRoutes, { prefix: '/tools' });
+
+      // Billing & Razorpay routes
+      await fastify.register(billingRoutes, { prefix: '/billing' });
 
       // Health check for API
       fastify.get('/health', async () => ({

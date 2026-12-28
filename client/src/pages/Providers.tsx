@@ -342,6 +342,21 @@ export function Providers() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <button
+            onClick={() => navigate('/billing')}
+            style={{
+              padding: '6px 12px',
+              border: '1px solid var(--rb-primary-border)',
+              borderRadius: '6px',
+              background: 'var(--rb-primary-light)',
+              color: 'var(--rb-primary)',
+              cursor: 'pointer',
+              fontSize: '13px',
+              fontWeight: 600,
+            }}
+          >
+            Plans & Billing
+          </button>
           <ThemeToggle />
           <span className="hide-on-mobile" style={{ fontSize: '13px', color: 'var(--rb-text-secondary)' }}>{user?.email}</span>
           <button

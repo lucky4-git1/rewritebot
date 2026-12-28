@@ -11,12 +11,14 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  name         String
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id            String    @id @default(uuid())
+  email         String    @unique
+  passwordHash  String    @map("password_hash")
+  name          String
+  planTier      String    @default("free") @map("plan_tier")
+  planExpiresAt DateTime? @map("plan_expires_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   sessions        Session[]
   providers       Provider[]
@@ -24,6 +26,7 @@ model User {
   historyEvents   HistoryEvent[]
   customModes     CustomMode[]
   userPreferences UserPreferences?
+  billingOrders   BillingOrder[]
 
   @@map("users")
 }
@@ -177,4 +180,29 @@ model UserPreferences {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_preferences")
+}
+
+model BillingOrder {
+  id                String    @id @default(uuid())
+  userId            String    @map("user_id")
+  planId            String    @map("plan_id")
+  planName          String    @map("plan_name")
+  currency          String    @default("INR")
+  subtotalMinor     Int       @map("subtotal_minor")
+  taxMinor          Int       @map("tax_minor")
+  tipMinor          Int       @default(0) @map("tip_minor")
+  totalMinor        Int       @map("total_minor")
+  status            String    @default("created")
+  razorpayOrderId   String    @unique @map("razorpay_order_id")
+  razorpayPaymentId String?   @map("razorpay_payment_id")
+  razorpaySignature String?   @map("razorpay_signature")
+  paidAt            DateTime? @map("paid_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@map("billing_orders")
 }

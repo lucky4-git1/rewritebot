@@ -4,6 +4,7 @@ import { config, resolveCloudflareModelId } from '../config';
 import { getRedisClient } from '../config/redis';
 import { logger } from '../config/logger';
 import { RateLimitError, ValidationError } from '../utils/errors';
+import { resolveEffectivePlan } from '../modules/billing/billing.plans';
 
 export interface FreeTierQuotaStatus {
   enabled: boolean;
@@ -186,11 +187,27 @@ export class FreeTierQuotaService {
   }
 
   /**
+   * Resolve user's daily managed request allowance from their active subscription plan.
+   */
+  private async getUserDailyLimit(userId?: string): Promise<number> {
+    if (!userId) return config.cloudflare.dailyUserLimit;
+    try {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { planTier: true, planExpiresAt: true },
+      });
+      return resolveEffectivePlan(user?.planTier, user?.planExpiresAt).dailyManagedLimit;
+    } catch {
+      return config.cloudflare.dailyUserLimit;
+    }
+  }
+
+  /**
    * Get current daily free tier quota status for a user
    */
   async getQuotaStatus(userId?: string): Promise<FreeTierQuotaStatus> {
     const { dayKey, resetAt } = this.getUtcDayInfo();
-    const limit = config.cloudflare.dailyUserLimit;
+    const limit = await this.getUserDailyLimit(userId);
     const enabled = config.cloudflare.isConfigured;
 
     if (!userId || !enabled) {
@@ -263,7 +280,7 @@ export class FreeTierQuotaService {
     }
 
     const { dayKey, ttlSeconds } = this.getUtcDayInfo();
-    const limit = config.cloudflare.dailyUserLimit;
+    const limit = await this.getUserDailyLimit(userId);
     const key = this.getRedisQuotaKey(userId, dayKey);
 
     if (this.isRedisReady()) {

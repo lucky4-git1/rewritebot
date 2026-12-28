@@ -58,6 +58,11 @@ const envSchema = z.object({
   CLOUDFLARE_API_TOKEN: z.string().optional(),
   CLOUDFLARE_DEFAULT_MODEL: z.string().default('@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
   FREE_TIER_DAILY_LIMIT: z.string().transform(Number).default('25'),
+
+  // Razorpay Payment Gateway
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
 });
 
 export const DEFAULT_CLOUDFLARE_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -154,6 +159,15 @@ export const config = {
     dailyUserLimit: parsed.data.FREE_TIER_DAILY_LIMIT,
     isConfigured: Boolean(
       parsed.data.CLOUDFLARE_ACCOUNT_ID?.trim() && parsed.data.CLOUDFLARE_API_TOKEN?.trim()
+    ),
+  },
+
+  razorpay: {
+    keyId: parsed.data.RAZORPAY_KEY_ID?.trim() || '',
+    keySecret: parsed.data.RAZORPAY_KEY_SECRET?.trim() || '',
+    webhookSecret: parsed.data.RAZORPAY_WEBHOOK_SECRET?.trim() || '',
+    isConfigured: Boolean(
+      parsed.data.RAZORPAY_KEY_ID?.trim() && parsed.data.RAZORPAY_KEY_SECRET?.trim()
     ),
   },
 } as const;

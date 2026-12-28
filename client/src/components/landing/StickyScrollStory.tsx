@@ -204,6 +204,8 @@ export const StickyScrollStory: React.FC<StickyScrollStoryProps> = ({ isDark = f
             return (
               <button
                 key={stage.step}
+                type="button"
+                aria-pressed={isActive}
                 onClick={() => setActiveStep(stage.step)}
                 style={{
                   position: 'relative',
@@ -222,7 +224,7 @@ export const StickyScrollStory: React.FC<StickyScrollStoryProps> = ({ isDark = f
                   cursor: 'pointer',
                   textAlign: 'left',
                   boxShadow: isActive ? 'var(--rb-shadow-sm)' : 'none',
-                  transition: 'all 0.2s cubic-bezier(0.22, 1, 0.36, 1)',
+                  transition: 'background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease',
                 }}
               >
                 <span
@@ -330,6 +332,7 @@ export const StickyScrollStory: React.FC<StickyScrollStoryProps> = ({ isDark = f
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <button
+                type="button"
                 onClick={() => setActiveStep((prev) => (prev > 1 ? prev - 1 : STAGES.length))}
                 aria-label="Previous pass"
                 style={{
@@ -348,6 +351,7 @@ export const StickyScrollStory: React.FC<StickyScrollStoryProps> = ({ isDark = f
                 <ArrowLeft size={13} />
               </button>
               <button
+                type="button"
                 onClick={() => setActiveStep((prev) => (prev < STAGES.length ? prev + 1 : 1))}
                 aria-label="Next pass"
                 style={{
@@ -368,7 +372,7 @@ export const StickyScrollStory: React.FC<StickyScrollStoryProps> = ({ isDark = f
             </div>
           </div>
 
-          <div style={{ padding: 'clamp(18px, 3vw, 26px)' }}>
+          <div key={currentStage.step} className="stage-swap-in" style={{ padding: 'clamp(18px, 3vw, 26px)' }}>
             {/* Pinned Original Draft Ribbon */}
             <div
               style={{
