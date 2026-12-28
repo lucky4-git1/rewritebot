@@ -9,6 +9,7 @@ const Home = lazy(() => import('../pages/Home').then((m) => ({ default: m.Home }
 const Providers = lazy(() => import('../pages/Providers').then((m) => ({ default: m.Providers })));
 const Billing = lazy(() => import('../pages/Billing').then((m) => ({ default: m.Billing })));
 const Campaigns = lazy(() => import('../pages/Campaigns').then((m) => ({ default: m.Campaigns })));
+const MicroTools = lazy(() => import('../pages/MicroTools').then((m) => ({ default: m.MicroTools })));
 
 function RouteFallback() {
   return (
@@ -72,9 +73,11 @@ export function AppRouter() {
   return (
     <Suspense fallback={<RouteFallback />}>
       <Routes>
-        {/* Public Landing & Billing Pages */}
+        {/* Public Landing, Tools & Billing Pages */}
         <Route path="/" element={<Landing />} />
         <Route path="/billing" element={<Billing />} />
+        <Route path="/tools" element={<MicroTools />} />
+        <Route path="/tools/:toolSlug" element={<MicroTools />} />
 
         {/* Auth routes */}
         <Route

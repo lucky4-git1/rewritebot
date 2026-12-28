@@ -8,7 +8,10 @@ import {
   summarizeSchema,
   translateSchema,
   plagiarismCheckSchema,
+  rewriteSentenceSchema,
+  coWriterChatSchema,
 } from '@rewritebot/shared';
+import { aiOrchestrator } from '../../ai/AIOrchestrator';
 import { z } from 'zod';
 
 const citationSchema = z.object({
@@ -152,5 +155,75 @@ export class ToolsController {
     });
 
     successResponse(reply, result);
+  }
+
+  /**
+   * Rewrite a single flagged sentence with surrounding context
+   * POST /api/v1/tools/rewrite-sentence
+   */
+  async rewriteSentence(
+    request: FastifyRequest<{ Body: unknown }>,
+    reply: FastifyReply
+  ): Promise<void> {
+    const userId = (request as any).user?.id;
+    const input = validateSchema(rewriteSentenceSchema, request.body);
+
+    const result = await this.toolsService.rewriteSentence(userId, {
+      targetSentence: input.targetSentence,
+      prevSentence: input.prevSentence,
+      nextSentence: input.nextSentence,
+      mode: input.mode || 'humanize',
+      language: input.language || 'auto',
+      providerId: input.providerId,
+      modelId: input.modelId,
+    });
+
+    successResponse(reply, result);
+  }
+
+  /**
+   * Streaming AI Chat Co-Writer
+   * POST /api/v1/tools/chat/stream
+   */
+  async chatStream(
+    request: FastifyRequest<{ Body: unknown }>,
+    reply: FastifyReply
+  ): Promise<void> {
+    const userId = (request as any).user?.id as string;
+    const input = validateSchema(coWriterChatSchema, request.body);
+
+    const abortController = new AbortController();
+    request.raw.on('close', () => {
+      if (!reply.raw.writableEnded) {
+        abortController.abort();
+      }
+    });
+
+    reply.hijack();
+    reply.raw.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+
+    try {
+      for await (const chunk of aiOrchestrator.streamCoWriterChat({
+        userId,
+        messages: input.messages,
+        documentContext: input.documentContext,
+        quickAction: input.quickAction,
+        providerId: input.providerId,
+        modelId: input.modelId,
+        signal: abortController.signal,
+      })) {
+        reply.raw.write(`data: ${JSON.stringify(chunk)}\n\n`);
+      }
+      reply.raw.end();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Co-Writer failed';
+      reply.raw.write(`data: ${JSON.stringify({ type: 'error', error: msg })}\n\n`);
+      reply.raw.end();
+    }
   }
 }

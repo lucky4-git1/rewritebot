@@ -136,6 +136,35 @@ export const plagiarismCheckSchema = z.object({
   autoGuard: z.boolean().optional(),
 });
 
+export const rewriteSentenceSchema = z.object({
+  targetSentence: z.string().min(2).max(2000),
+  prevSentence: z.string().max(2000).optional(),
+  nextSentence: z.string().max(2000).optional(),
+  mode: z.string().default('humanize'),
+  language: z.string().default('auto'),
+  providerId: z.string().uuid(),
+  modelId: z.string().min(1),
+});
+
+export const coWriterChatSchema = z.object({
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().min(1).max(12000),
+      })
+    )
+    .min(1)
+    .max(20),
+  documentContext: z.string().max(24000).optional(),
+  quickAction: z
+    .enum(['chat', 'outline', 'continue', 'strengthen', 'critique'])
+    .optional()
+    .default('chat'),
+  providerId: z.string().uuid(),
+  modelId: z.string().min(1),
+});
+
 // Document Schemas
 export const createDocumentSchema = z.object({
   title: z.string().min(1, 'Title is required').max(200),
@@ -177,6 +206,8 @@ export type HumanizeInput = z.infer<typeof humanizeSchema>;
 export type SummarizeInput = z.infer<typeof summarizeSchema>;
 export type TranslateInput = z.infer<typeof translateSchema>;
 export type PlagiarismCheckInput = z.infer<typeof plagiarismCheckSchema>;
+export type RewriteSentenceInput = z.infer<typeof rewriteSentenceSchema>;
+export type CoWriterChatInput = z.infer<typeof coWriterChatSchema>;
 export type CreateDocumentInput = z.infer<typeof createDocumentSchema>;
 export type UpdateDocumentInput = z.infer<typeof updateDocumentSchema>;
 export type CreateCustomModeInput = z.infer<typeof createCustomModeSchema>;

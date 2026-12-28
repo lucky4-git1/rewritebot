@@ -1,7 +1,10 @@
 import { BrandLogo } from '../components/BrandLogo';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { NotificationBell } from '../components/notifications/NotificationBell';
-import { useState, useEffect, useRef } from 'react';
+import { StudioSidebar } from '../components/studio/StudioSidebar';
+import { CoWriterDrawer } from '../components/studio/CoWriterDrawer';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { analyzeTextHeatmap, type SentenceHeatmapItem } from '@rewritebot/shared';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { useEditorStore } from '../stores/editorStore';
@@ -42,6 +45,7 @@ import {
   Languages,
   AlignLeft,
   CreditCard,
+  Activity,
 } from 'lucide-react';
 import { toolsService, PlagiarismCheckResponse, GrammarCheckResponse } from '../services/tools.service';
 import { paraphraseService } from '../services/paraphrase.service';
@@ -79,7 +83,14 @@ export function Home() {
   const [showHistory, setShowHistory] = useState(false);
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
-  const [activeTab, setActiveTab] = useState<'diff' | 'sentences' | 'plain'>('diff');
+  const [activeTab, setActiveTab] = useState<'diff' | 'heatmap' | 'sentences' | 'plain'>('diff');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    return localStorage.getItem('rb_studio_sidebar_collapsed') === 'true';
+  });
+  const [selectedHeatmapSentence, setSelectedHeatmapSentence] = useState<SentenceHeatmapItem | null>(null);
+  const [heatmapAlternatives, setHeatmapAlternatives] = useState<string[]>([]);
+  const [isLoadingHeatmapFix, setIsLoadingHeatmapFix] = useState(false);
+  const [showCoWriter, setShowCoWriter] = useState(false);
   const [mobileTab, setMobileTab] = useState<'input' | 'output'>('input');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedTokenIndex, setSelectedTokenIndex] = useState<number | null>(null);
@@ -181,6 +192,15 @@ export function Home() {
 
   useEffect(() => {
     loadProviders();
+    try {
+      const prefill = sessionStorage.getItem('rb_prefill_text');
+      if (prefill && prefill.trim()) {
+        setInputText(prefill);
+        sessionStorage.removeItem('rb_prefill_text');
+      }
+    } catch {
+      // Ignore storage access errors
+    }
   }, []);
 
   const showToast = (text: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -695,6 +715,56 @@ export function Home() {
     }
     setSelectedSentence(null);
     setSentenceWidgetPos(null);
+  };
+
+  // Live 0ms Inline Sentence AI-Risk Heatmap analysis
+  const heatmapReport = useMemo(() => {
+    return analyzeTextHeatmap(outputText || '');
+  }, [outputText]);
+
+  const handleOpenHeatmapSentence = (item: SentenceHeatmapItem) => {
+    setSelectedHeatmapSentence(item);
+    setHeatmapAlternatives([]);
+  };
+
+  const handleGenerateHeatmapFixes = async (item: SentenceHeatmapItem) => {
+    const provider = providers.find((p) => p.id === selectedProviderId) || providers[0];
+    if (!provider) {
+      showToast('Please select or add an AI provider first.', 'error');
+      return;
+    }
+
+    setIsLoadingHeatmapFix(true);
+    try {
+      const prevSentence = heatmapReport.sentences[item.index - 1]?.text.trim();
+      const nextSentence = heatmapReport.sentences[item.index + 1]?.text.trim();
+      const res = await toolsService.rewriteSentence({
+        targetSentence: item.text.trim(),
+        prevSentence,
+        nextSentence,
+        mode: activeSuiteTool === 'humanizer' ? humanizeMode : mode || 'humanize',
+        language,
+        providerId: provider.id,
+        modelId: provider.modelId,
+      });
+      setHeatmapAlternatives(res.alternatives || []);
+      if (provider.isManagedFree) refreshFreeTier();
+    } catch (err: any) {
+      showToast(apiClient.handleError(err) || 'Failed to generate sentence fixes.', 'error');
+    } finally {
+      setIsLoadingHeatmapFix(false);
+    }
+  };
+
+  const handleApplyHeatmapFix = (targetRaw: string, replacementText: string) => {
+    if (!outputText || !replacementText.trim()) return;
+    const { updated, replaced } = replaceSentenceInDoc(outputText, targetRaw, replacementText.trim());
+    if (replaced) {
+      updateOutputDirectly(updated);
+      showToast('Replaced flagged sentence inline!', 'success');
+      setSelectedHeatmapSentence(null);
+      setHeatmapAlternatives([]);
+    }
   };
 
   // 📑 Compare Modes Multi-Pane
@@ -1692,8 +1762,41 @@ export function Home() {
         </div>
       )}
 
-      {/* 🚀 QuillBot-Grade Multi-Tool Suite Bar */}
-      <div className="suite-bar">
+      {/* Main Studio Body with Collapsible Left Sidebar */}
+      <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
+        <StudioSidebar
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => {
+            const next = !sidebarCollapsed;
+            setSidebarCollapsed(next);
+            try {
+              localStorage.setItem('rb_studio_sidebar_collapsed', String(next));
+            } catch {
+              // ignore storage errors
+            }
+          }}
+          activeTool={activeSuiteTool}
+          onSelectTool={(tool) => {
+            setActiveSuiteTool(tool);
+            if (tool === 'plagiarism') {
+              handleCheckPlagiarism();
+            }
+          }}
+          heatmapActive={activeTab === 'heatmap'}
+          onToggleHeatmap={() => {
+            setActiveTab(activeTab === 'heatmap' ? 'diff' : 'heatmap');
+            setMobileTab('output');
+            setSelectedHeatmapSentence(null);
+          }}
+          coWriterOpen={showCoWriter}
+          onToggleCoWriter={() => setShowCoWriter((v) => !v)}
+          onNavigateTool={(path) => navigate(path)}
+          isDark={isDark}
+        />
+
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
+          {/* Compact Mobile Suite Bar (Desktop uses StudioSidebar) */}
+          <div className="suite-bar">
         <button
           className={`suite-tab ${activeSuiteTool === 'paraphrase' ? 'active' : ''}`}
           onClick={() => setActiveSuiteTool('paraphrase')}
@@ -1743,6 +1846,26 @@ export function Home() {
         >
           <ShieldCheck size={14} color="#16a34a" />
           <span>Plagiarism Checker</span>
+        </button>
+
+        <button
+          className={`suite-tab ${activeTab === 'heatmap' ? 'active' : ''}`}
+          onClick={() => {
+            setActiveTab(activeTab === 'heatmap' ? 'diff' : 'heatmap');
+            setMobileTab('output');
+            setSelectedHeatmapSentence(null);
+          }}
+        >
+          <Activity size={14} color="#d97706" />
+          <span>Heatmap</span>
+        </button>
+
+        <button
+          className={`suite-tab ${showCoWriter ? 'active' : ''}`}
+          onClick={() => setShowCoWriter((v) => !v)}
+        >
+          <Sparkles size={14} color="#7c3aed" />
+          <span>Co-Writer</span>
         </button>
       </div>
 
@@ -2736,6 +2859,30 @@ export function Home() {
                       Synonyms
                     </button>
                     <button
+                      onClick={() => {
+                        setActiveTab('heatmap');
+                        setSelectedHeatmapSentence(null);
+                      }}
+                      title="Live 0ms Sentence AI-Risk Heatmap"
+                      style={{
+                        border: 'none',
+                        padding: '4px 8px',
+                        borderRadius: '4px',
+                        fontSize: '11.5px',
+                        fontWeight: activeTab === 'heatmap' ? 600 : 500,
+                        background: activeTab === 'heatmap' ? 'var(--rb-surface)' : 'transparent',
+                        color: activeTab === 'heatmap' ? 'var(--rb-primary)' : 'var(--rb-text-secondary)',
+                        cursor: 'pointer',
+                        boxShadow: activeTab === 'heatmap' ? 'var(--rb-shadow-sm)' : 'none',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                      }}
+                    >
+                      <Activity size={12} />
+                      <span>Heatmap</span>
+                    </button>
+                    <button
                       onClick={() => setActiveTab('sentences')}
                       style={{
                         border: 'none',
@@ -3017,6 +3164,233 @@ export function Home() {
                         animation: 'pulse 0.8s infinite',
                       }}
                     />
+                  )}
+                </div>
+              ) : activeTab === 'heatmap' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  {/* Summary Strip */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                      padding: '10px 14px',
+                      borderRadius: '10px',
+                      border: '1px solid var(--rb-border)',
+                      background: 'var(--rb-surface-cream)',
+                      fontSize: '12px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          fontWeight: 700,
+                          color: heatmapReport.overallHumanConfidence >= 80 ? '#16a34a' : heatmapReport.overallHumanConfidence >= 60 ? '#d97706' : '#dc2626',
+                        }}
+                      >
+                        {heatmapReport.overallHumanConfidence}% Natural Cadence
+                      </span>
+                      <span style={{ color: 'var(--rb-text-muted)' }}>•</span>
+                      <span style={{ color: '#16a34a', fontWeight: 600 }}>
+                        {heatmapReport.lowRiskCount} Clean
+                      </span>
+                      <span style={{ color: '#d97706', fontWeight: 600 }}>
+                        {heatmapReport.mediumRiskCount} Medium Risk
+                      </span>
+                      <span style={{ color: '#dc2626', fontWeight: 600 }}>
+                        {heatmapReport.highRiskCount} High AI-Tell
+                      </span>
+                    </div>
+                    <span style={{ fontSize: '11px', color: 'var(--rb-text-muted)' }}>
+                      Click any sentence to inspect triggers &amp; rewrite inline
+                    </span>
+                  </div>
+
+                  {/* Highlighted Sentences */}
+                  <div style={{ lineHeight: '2.05', fontSize: '16px' }}>
+                    {heatmapReport.sentences.map((item) => {
+                      const isSel = selectedHeatmapSentence?.index === item.index;
+                      const bg =
+                        item.risk === 'high'
+                          ? isDark
+                            ? 'rgba(239, 68, 68, 0.2)'
+                            : 'rgba(239, 68, 68, 0.14)'
+                          : item.risk === 'medium'
+                          ? isDark
+                            ? 'rgba(245, 158, 11, 0.2)'
+                            : 'rgba(245, 158, 11, 0.16)'
+                          : isDark
+                          ? 'rgba(34, 197, 94, 0.12)'
+                          : 'rgba(34, 197, 94, 0.09)';
+                      const underline =
+                        item.risk === 'high'
+                          ? '#ef4444'
+                          : item.risk === 'medium'
+                          ? '#d97706'
+                          : 'rgba(22, 163, 74, 0.5)';
+
+                      return (
+                        <span
+                          key={item.index}
+                          onClick={() => handleOpenHeatmapSentence(item)}
+                          title={
+                            item.reasons.length > 0
+                              ? item.reasons.join(' | ')
+                              : 'Clean natural cadence — click to rewrite if desired'
+                          }
+                          style={{
+                            padding: '2px 5px',
+                            marginRight: '4px',
+                            borderRadius: '5px',
+                            background: bg,
+                            borderBottom: `2px solid ${underline}`,
+                            outline: isSel ? '2px solid var(--rb-primary)' : 'none',
+                            cursor: 'pointer',
+                            color: 'var(--rb-text)',
+                            boxDecorationBreak: 'clone',
+                            WebkitBoxDecorationBreak: 'clone',
+                          }}
+                        >
+                          {item.text}
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  {/* Click-to-Fix Inspection Card */}
+                  {selectedHeatmapSentence && (
+                    <div
+                      style={{
+                        marginTop: '6px',
+                        padding: '14px 16px',
+                        borderRadius: '12px',
+                        border: '1px solid var(--rb-border)',
+                        background: 'var(--rb-surface-cream)',
+                        boxShadow: 'var(--rb-shadow-sm)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span
+                            style={{
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              textTransform: 'uppercase',
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              background:
+                                selectedHeatmapSentence.risk === 'high'
+                                  ? 'rgba(220, 38, 38, 0.14)'
+                                  : selectedHeatmapSentence.risk === 'medium'
+                                  ? 'rgba(217, 119, 6, 0.16)'
+                                  : 'rgba(22, 163, 74, 0.14)',
+                              color:
+                                selectedHeatmapSentence.risk === 'high'
+                                  ? '#dc2626'
+                                  : selectedHeatmapSentence.risk === 'medium'
+                                  ? '#b45309'
+                                  : '#15803d',
+                            }}
+                          >
+                            {selectedHeatmapSentence.risk} risk · Score {selectedHeatmapSentence.score}/100
+                          </span>
+                          <span style={{ fontSize: '11.5px', color: 'var(--rb-text-muted)' }}>
+                            Sentence #{selectedHeatmapSentence.index + 1} ({selectedHeatmapSentence.wordCount} words)
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedHeatmapSentence(null);
+                            setHeatmapAlternatives([]);
+                          }}
+                          style={{
+                            border: 'none',
+                            background: 'transparent',
+                            color: 'var(--rb-text-muted)',
+                            cursor: 'pointer',
+                            fontSize: '13px',
+                            fontWeight: 700,
+                          }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+
+                      {selectedHeatmapSentence.reasons.length > 0 ? (
+                        <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', color: 'var(--rb-text-secondary)', lineHeight: 1.55 }}>
+                          {selectedHeatmapSentence.reasons.map((r, rIdx) => (
+                            <li key={rIdx}>{r}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p style={{ margin: 0, fontSize: '12.5px', color: '#16a34a', fontWeight: 500 }}>
+                          No robotic connectors or pattern tells detected in this sentence.
+                        </p>
+                      )}
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          disabled={isLoadingHeatmapFix}
+                          onClick={() => handleGenerateHeatmapFixes(selectedHeatmapSentence)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '7px 14px',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: '#670626',
+                            color: '#FAF6EF',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            cursor: isLoadingHeatmapFix ? 'wait' : 'pointer',
+                            opacity: isLoadingHeatmapFix ? 0.7 : 1,
+                          }}
+                        >
+                          <Wand2 size={13} />
+                          <span>{isLoadingHeatmapFix ? 'Generating 3 Human Fixes…' : 'Fix This Sentence (3 Variants)'}</span>
+                        </button>
+                      </div>
+
+                      {heatmapAlternatives.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
+                          {heatmapAlternatives.map((alt, altIdx) => (
+                            <button
+                              key={altIdx}
+                              type="button"
+                              onClick={() => handleApplyHeatmapFix(selectedHeatmapSentence.text, alt)}
+                              style={{
+                                textAlign: 'left',
+                                padding: '9px 12px',
+                                borderRadius: '8px',
+                                border: '1px solid var(--rb-border)',
+                                background: 'var(--rb-surface)',
+                                color: 'var(--rb-text)',
+                                fontSize: '13px',
+                                lineHeight: 1.5,
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '10px',
+                              }}
+                            >
+                              <span>{alt}</span>
+                              <span style={{ fontSize: '11px', fontWeight: 700, color: '#670626', flexShrink: 0 }}>
+                                Apply →
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               ) : activeTab === 'sentences' ? (
@@ -5084,6 +5458,35 @@ export function Home() {
             </div>
           </div>
         )}
+          </div>
+        </div>
+        <CoWriterDrawer
+          open={showCoWriter}
+          onClose={() => setShowCoWriter(false)}
+          draftText={outputText || inputText}
+          providerId={
+            (providers.find((p) => p.id === selectedProviderId) || providers[0])?.id || ''
+          }
+          modelId={
+            (providers.find((p) => p.id === selectedProviderId) || providers[0])?.modelId || ''
+          }
+          onInsertInput={(text) => {
+            setInputText(text);
+            setMobileTab('input');
+            showToast('Inserted Co-Writer draft into Input pane!', 'success');
+          }}
+          onAppendOutput={(text) => {
+            const next = outputText ? `${outputText.trim()}\n\n${text}` : text;
+            updateOutputDirectly(next);
+            setMobileTab('output');
+            showToast('Appended Co-Writer text to Output!', 'success');
+          }}
+          onQuotaCheck={() => {
+            const active = providers.find((p) => p.id === selectedProviderId) || providers[0];
+            if (active?.isManagedFree) refreshFreeTier();
+          }}
+          isDark={isDark}
+        />
       </div>
     </div>
   );

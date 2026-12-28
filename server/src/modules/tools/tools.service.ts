@@ -474,6 +474,33 @@ export class ToolsService {
       throw error;
     }
   }
+
+  /**
+   * Context-aware single sentence humanizer / alternative generator
+   */
+  async rewriteSentence(
+    userId: string,
+    input: {
+      targetSentence: string;
+      prevSentence?: string;
+      nextSentence?: string;
+      mode: string;
+      language?: string;
+      providerId: string;
+      modelId: string;
+    }
+  ) {
+    return aiOrchestrator.rewriteSentence({
+      userId,
+      targetSentence: input.targetSentence,
+      prevSentence: input.prevSentence,
+      nextSentence: input.nextSentence,
+      mode: input.mode || 'humanize',
+      language: input.language || 'auto',
+      providerId: input.providerId,
+      modelId: input.modelId,
+    });
+  }
 }
 
 export const toolsService = new ToolsService();

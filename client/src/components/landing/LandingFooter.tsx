@@ -21,11 +21,11 @@ const REWRITEBOT_COLUMNS: FooterColumn[] = [
   {
     label: 'Capabilities',
     links: [
-      { label: 'Clause Inversion', href: '/app' },
-      { label: 'Glossary Freeze', href: '/app' },
-      { label: 'Originality Guard', href: '/app' },
+      { label: 'Free Micro-Tools Hub', href: '/tools' },
+      { label: 'Word Counter', href: '/tools/word-counter' },
+      { label: 'PDF Merge & Split', href: '/tools/pdf-merge-split' },
+      { label: 'Citation Builder', href: '/tools/citation-generator' },
       { label: 'Free Llama 3.3 70B', href: '/providers' },
-      { label: 'Local Ollama', href: '/providers' },
     ],
   },
   {

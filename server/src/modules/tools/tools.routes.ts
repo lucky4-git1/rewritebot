@@ -2,7 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { ToolsController } from './tools.controller';
 import { errorHandler } from '../../middleware/errorHandler';
 import { authenticate } from '../../middleware/auth';
-import { apiRateLimit } from '../../middleware/rateLimit';
+import { apiRateLimit, aiRateLimit } from '../../middleware/rateLimit';
 
 export async function toolsRoutes(fastify: FastifyInstance) {
   const controller = new ToolsController();
@@ -53,5 +53,19 @@ export async function toolsRoutes(fastify: FastifyInstance) {
     preHandler: [apiRateLimit],
   }, async (request, reply) => {
     return controller.checkPlagiarism(request as any, reply);
+  });
+
+  // Single-sentence heatmap fix
+  fastify.post('/rewrite-sentence', {
+    preHandler: [aiRateLimit],
+  }, async (request, reply) => {
+    return controller.rewriteSentence(request as any, reply);
+  });
+
+  // Streaming AI Chat Co-Writer
+  fastify.post('/chat/stream', {
+    preHandler: [aiRateLimit],
+  }, async (request, reply) => {
+    return controller.chatStream(request as any, reply);
   });
 }

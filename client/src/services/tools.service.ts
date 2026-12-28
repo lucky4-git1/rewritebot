@@ -1,5 +1,7 @@
-import { apiClient } from './api';
+import { apiClient, API_BASE_URL } from './api';
 import {
+  AIChunk,
+  CoWriterChatInput,
   PlagiarismCheckRequest,
   PlagiarismCheckResponse,
   PlagiarismMatch,
@@ -98,6 +100,23 @@ export interface ToolResponse {
   latency: number;
 }
 
+export interface RewriteSentenceRequest {
+  targetSentence: string;
+  prevSentence?: string;
+  nextSentence?: string;
+  mode?: string;
+  language?: string;
+  providerId: string;
+  modelId: string;
+}
+
+export interface RewriteSentenceResponse {
+  alternatives: string[];
+  provider: string;
+  model: string;
+  latency: number;
+}
+
 class ToolsService {
   async checkGrammar(request: GrammarCheckRequest): Promise<GrammarCheckResponse> {
     return apiClient.post<GrammarCheckResponse>('/tools/grammar', request);
@@ -121,6 +140,74 @@ class ToolsService {
 
   async checkPlagiarism(request: PlagiarismCheckRequest): Promise<PlagiarismCheckResponse> {
     return apiClient.post<PlagiarismCheckResponse>('/tools/plagiarism', request);
+  }
+
+  async rewriteSentence(request: RewriteSentenceRequest): Promise<RewriteSentenceResponse> {
+    return apiClient.post<RewriteSentenceResponse>('/tools/rewrite-sentence', request);
+  }
+
+  async *coWriterChatStream(
+    request: CoWriterChatInput,
+    signal?: AbortSignal
+  ): AsyncGenerator<AIChunk, void, unknown> {
+    const streamUrl = `${API_BASE_URL.replace(/\/+$/, '')}/tools/chat/stream`;
+    const token =
+      apiClient.getAccessToken() ||
+      (typeof window !== 'undefined' ? localStorage.getItem('accessToken') : '');
+
+    const response = await fetch(streamUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: token ? `Bearer ${token}` : '',
+      },
+      body: JSON.stringify(request),
+      signal,
+    });
+
+    if (!response.ok) {
+      let errMessage = `HTTP error (${response.status})`;
+      try {
+        const errJson = await response.json();
+        if (errJson?.error?.message) errMessage = errJson.error.message;
+      } catch {
+        // ignore JSON parse failure
+      }
+      throw new Error(errMessage);
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('No response body');
+
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split(/\r?\n\r?\n/);
+        buffer = events.pop() || '';
+
+        for (const event of events) {
+          for (const line of event.split(/\r?\n/)) {
+            const trimmed = line.trim();
+            if (trimmed.startsWith('data:')) {
+              const payload = trimmed.replace(/^data:\s*/, '');
+              try {
+                yield JSON.parse(payload) as AIChunk;
+              } catch {
+                // ignore malformed trailing lines
+              }
+            }
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
   }
 }
 

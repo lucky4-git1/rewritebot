@@ -122,6 +122,14 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ isDark = false }) 
             >
               FAQ
             </a>
+            <Link
+              to="/tools"
+              style={{ color: 'inherit', textDecoration: 'none', transition: 'color 0.15s ease', fontWeight: 600 }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--rb-primary)')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--rb-text-secondary)')}
+            >
+              Free Tools
+            </Link>
           </nav>
         </div>
 
@@ -313,6 +321,20 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ isDark = false }) 
           >
             FAQ
           </a>
+          <Link
+            to="/tools"
+            onClick={() => setMobileMenuOpen(false)}
+            style={{
+              color: 'var(--rb-text)',
+              fontSize: '14px',
+              fontWeight: 600,
+              textDecoration: 'none',
+              padding: '8px 12px',
+              borderRadius: '6px',
+            }}
+          >
+            Free Writing &amp; PDF Tools
+          </Link>
 
           {!isAuthenticated && (
             <Link

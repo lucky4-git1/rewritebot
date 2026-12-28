@@ -3,6 +3,7 @@ import { User } from '@rewritebot/shared';
 import { authService, RegisterData, LoginData } from '../services/auth.service';
 import { apiClient } from '../services/api';
 import { useNotificationsStore } from './notificationsStore';
+import { useCoWriterStore } from './coWriterStore';
 
 interface AuthState {
   user: User | null;
@@ -70,6 +71,7 @@ export const useAuthStore = create<AuthState>((set) => ({
       // Clear local state even if server request fails
     } finally {
       useNotificationsStore.getState().reset();
+      useCoWriterStore.getState().reset();
       set({
         user: null,
         isAuthenticated: false,

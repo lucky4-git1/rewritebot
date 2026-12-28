@@ -539,6 +539,185 @@ CRITICAL FORMATTING INSTRUCTIONS:
   }
 
   /**
+   * Generate 3 natural context-aware alternatives for a single flagged sentence
+   */
+  async rewriteSentence(params: {
+    userId?: string;
+    targetSentence: string;
+    prevSentence?: string;
+    nextSentence?: string;
+    mode: string;
+    language: string;
+    providerId: string;
+    modelId: string;
+  }): Promise<{ alternatives: string[]; provider: string; model: string; latency: number }> {
+    const langName = this.promptEngine['getLanguageName']
+      ? this.promptEngine['getLanguageName'](params.language)
+      : params.language;
+
+    const systemPrompt = `You are a skilled human editor rewriting one flagged sentence so it reads naturally with zero AI clichés.
+STRICT RULES:
+- Return ONLY a valid JSON array of 3 distinct, natural-sounding alternative versions of the TARGET sentence.
+- Do NOT include AI buzzwords (furthermore, moreover, delve, leverage, tapestry, utilize, seamless, paramount, pivotal) or em-dashes.
+- Vary sentence openings and rhythm from the surrounding sentences while keeping every number, name, and fact intact.
+- Output language: ${langName || 'English'}.
+- Format example: ["Option one.", "Option two.", "Option three."]`;
+
+    const contextBlock = [
+      params.prevSentence ? `Previous sentence: ${params.prevSentence}` : '',
+      `TARGET sentence to rewrite: ${params.targetSentence}`,
+      params.nextSentence ? `Next sentence: ${params.nextSentence}` : '',
+      `Target tone/mode: ${params.mode || 'humanize'}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const response = await this.generate({
+      userId: params.userId,
+      text: contextBlock,
+      systemPrompt,
+      mode: 'humanize',
+      language: params.language || 'auto',
+      synonymLevel: 3,
+      frozenTerms: [],
+      providerId: params.providerId,
+      modelId: params.modelId,
+      plagiarismGuard: false,
+      options: {
+        temperature: 0.85,
+        maxTokens: 600,
+      },
+    });
+
+    let parsed: string[] = [];
+    try {
+      const jsonMatch = response.text.match(/\[[\s\S]*\]/);
+      if (jsonMatch) {
+        const arr = JSON.parse(jsonMatch[0]);
+        if (Array.isArray(arr)) {
+          parsed = arr
+            .map((v) => String(v || '').trim())
+            .filter((v) => v.length > 2)
+            .slice(0, 3);
+        }
+      }
+    } catch {
+      // fallback below
+    }
+
+    if (parsed.length === 0) {
+      parsed = response.text
+        .split('\n')
+        .map((l) => l.replace(/^\s*(?:[-*]|\d+[.)])\s*/, '').replace(/^["']|["']$/g, '').trim())
+        .filter((l) => l.length > 3)
+        .slice(0, 3);
+    }
+
+    const cleaned = parsed.map(
+      (opt) => postProcessHumanizeText(opt, { mode: params.mode || 'humanize', stripEmDashes: true }).text
+    );
+
+    return {
+      alternatives: Array.from(new Set(cleaned)).slice(0, 3),
+      provider: response.provider,
+      model: response.model,
+      latency: response.latency,
+    };
+  }
+
+  /**
+   * Stream contextual AI Chat Co-Writer responses using user's owned provider + quota
+   */
+  async *streamCoWriterChat(params: {
+    userId: string;
+    messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+    documentContext?: string;
+    quickAction?: 'chat' | 'outline' | 'continue' | 'strengthen' | 'critique';
+    providerId: string;
+    modelId: string;
+    signal?: AbortSignal;
+  }): AsyncGenerator<AIChunk, void, unknown> {
+    const provider = await this.getOrCreateProvider(params.providerId, params.userId);
+    const providerOpts = ((provider as any).options as Record<string, unknown> | undefined) || {};
+    if (provider.type === 'cloudflare' && providerOpts.managedFree === true) {
+      await freeTierQuotaService.consumeQuota(params.userId);
+    }
+
+    const actionGuides: Record<string, string> = {
+      outline: 'Produce a structured, logical section-by-section outline ready for drafting.',
+      continue: 'Continue writing seamlessly from where the current draft leaves off, matching voice and pacing.',
+      strengthen: 'Rewrite or polish the requested opening/section for clarity, persuasion, and natural cadence.',
+      critique: 'Give concise, constructive editorial critique pointing out logical gaps, weak claims, and unclear sentences.',
+      chat: 'Answer the writer cleanly and constructively.',
+    };
+
+    const guide = actionGuides[params.quickAction || 'chat'] || actionGuides.chat;
+    const contextSnippet = (params.documentContext || '').trim().slice(0, 12000);
+
+    const systemPrompt = `You are RewriteBot Co-Writer, a crisp editorial drafting partner inside a writing studio.
+GOAL: ${guide}
+RULES:
+- Write clearly, naturally, and concisely without robotic AI fillers (avoid "delve", "tapestry", "furthermore", "in conclusion").
+- Never fabricate citations, DOIs, or statistics; use placeholders like [cite source] if evidence is missing.
+- Keep output easy to insert directly into the user's draft.${
+      contextSnippet
+        ? `\n\nACTIVE STUDIO DRAFT (for context):\n"""\n${contextSnippet}\n"""`
+        : ''
+    }`;
+
+    const recentMessages = params.messages.slice(-8);
+    const conversationPrompt =
+      recentMessages.length === 1
+        ? recentMessages[0].content
+        : recentMessages
+            .map((m) => `${m.role === 'user' ? 'Writer' : 'Co-Writer'}: ${m.content}`)
+            .join('\n\n') + '\n\nCo-Writer:';
+
+    const startTime = Date.now();
+    yield responseNormalizer.createStartChunk();
+
+    const aiReq: AIRequest = {
+      userId: params.userId,
+      text: conversationPrompt,
+      systemPrompt,
+      mode: 'standard',
+      language: 'auto',
+      synonymLevel: 2,
+      frozenTerms: [],
+      providerId: params.providerId,
+      modelId: params.modelId,
+      plagiarismGuard: false,
+      options: {
+        temperature: 0.72,
+        maxTokens: 1400,
+        signal: params.signal,
+      } as any,
+    };
+
+    try {
+      if (provider.supportsCapability('streaming')) {
+        for await (const chunk of provider.stream(aiReq)) {
+          if (params.signal?.aborted) break;
+          yield chunk;
+        }
+      } else {
+        const resp = await provider.generate(aiReq);
+        const cleaned = this.sanitizeGeneratedText(resp.text);
+        const words = cleaned.match(/\S+\s*/g) || [cleaned];
+        for (let i = 0; i < words.length; i += 3) {
+          if (params.signal?.aborted) break;
+          yield { type: 'token', content: words.slice(i, i + 3).join('') };
+        }
+      }
+      yield responseNormalizer.createCompleteChunk(undefined, Date.now() - startTime);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Co-Writer streaming failed';
+      yield responseNormalizer.createErrorChunk(errorMessage);
+      throw error;
+    }
+  }
+
+  /**
    * Humanize operation
    */
   async humanize(params: {

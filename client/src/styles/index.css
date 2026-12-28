@@ -1234,7 +1234,23 @@ html {
   padding: 8px 16px;
 }
 
+@media (min-width: 768px) {
+  .suite-bar {
+    display: none !important;
+  }
+}
+
 @media (max-width: 767.98px) {
+  .studio-left-sidebar {
+    display: none !important;
+  }
+  .cowriter-drawer-panel {
+    position: fixed !important;
+    inset: 60px 0 0 0 !important;
+    width: 100% !important;
+    z-index: 950 !important;
+    border-left: none !important;
+  }
   .suite-bar {
     padding: 6px 10px !important;
     gap: 4px !important;

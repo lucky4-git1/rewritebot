@@ -26,6 +26,8 @@
     "jspdf": "^2.5.1",
     "lucide-react": "^0.303.0",
     "markdown-it": "^14.0.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.21.1",
