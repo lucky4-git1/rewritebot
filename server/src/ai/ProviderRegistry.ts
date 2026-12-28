@@ -7,6 +7,7 @@ import { logger } from '../config/logger';
  */
 export class ProviderRegistry {
   private providers: Map<string, IAIProvider> = new Map();
+  private providerOwners: Map<string, string> = new Map();
   private providerFactories: Map<string, (config: ProviderConfig) => IAIProvider> = new Map();
   private providerMetadata: Map<string, ProviderMetadata> = new Map();
 
@@ -40,8 +41,25 @@ export class ProviderRegistry {
 
     const provider = factory(config);
     this.providers.set(config.id, provider);
+    if (config.userId) {
+      this.providerOwners.set(config.id, config.userId);
+    }
     logger.info(`Created provider instance: ${config.id} (${config.type})`);
 
+    return provider;
+  }
+
+  /**
+   * Get a cached provider ONLY when its registered owner matches userId
+   */
+  getProviderForUser(providerId: string, userId: string): IAIProvider | null {
+    const provider = this.providers.get(providerId);
+    if (!provider) {
+      return null;
+    }
+    if (this.providerOwners.get(providerId) !== userId) {
+      return null;
+    }
     return provider;
   }
 
@@ -71,6 +89,7 @@ export class ProviderRegistry {
    * Remove a provider
    */
   removeProvider(providerId: string): void {
+    this.providerOwners.delete(providerId);
     if (this.providers.delete(providerId)) {
       logger.info(`Removed provider: ${providerId}`);
     }
@@ -80,6 +99,7 @@ export class ProviderRegistry {
    * Invalidate a provider instance (force re-creation on next use)
    */
   invalidateProvider(providerId: string): void {
+    this.providerOwners.delete(providerId);
     if (this.providers.delete(providerId)) {
       logger.info(`Invalidated provider: ${providerId}`);
     }
@@ -118,6 +138,7 @@ export class ProviderRegistry {
    */
   clear(): void {
     this.providers.clear();
+    this.providerOwners.clear();
     logger.info('Cleared all provider instances');
   }
 }

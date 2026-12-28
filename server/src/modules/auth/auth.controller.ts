@@ -26,11 +26,6 @@ export class AuthController {
     request: FastifyRequest<{ Body: unknown }>,
     reply: FastifyReply
   ): Promise<void> {
-    // Debug logging
-    console.log('Register request body:', request.body);
-    console.log('Register request headers:', request.headers);
-    console.log('Register request content-type:', request.headers['content-type']);
-    
     const input = validateSchema(registerSchema, request.body);
 
     const result = await this.authService.register(input);

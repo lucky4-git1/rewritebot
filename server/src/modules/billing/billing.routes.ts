@@ -2,7 +2,7 @@ import { FastifyInstance } from 'fastify';
 import { BillingController } from './billing.controller';
 import { errorHandler } from '../../middleware/errorHandler';
 import { authenticate } from '../../middleware/auth';
-import { apiRateLimit } from '../../middleware/rateLimit';
+import { apiRateLimit, billingMailRateLimit } from '../../middleware/rateLimit';
 
 export async function billingRoutes(fastify: FastifyInstance) {
   const controller = new BillingController();
@@ -22,7 +22,7 @@ export async function billingRoutes(fastify: FastifyInstance) {
   });
 
   fastify.post('/orders', {
-    preHandler: [authenticate, apiRateLimit],
+    preHandler: [authenticate, apiRateLimit, billingMailRateLimit],
   }, async (request, reply) => {
     return controller.createOrder(request, reply);
   });
@@ -34,13 +34,13 @@ export async function billingRoutes(fastify: FastifyInstance) {
   });
 
   fastify.post('/activate-free', {
-    preHandler: [authenticate, apiRateLimit],
+    preHandler: [authenticate, apiRateLimit, billingMailRateLimit],
   }, async (request, reply) => {
     return controller.activateFreePlan(request, reply);
   });
 
   fastify.post('/orders/:orderId/resend-receipt', {
-    preHandler: [authenticate, apiRateLimit],
+    preHandler: [authenticate, apiRateLimit, billingMailRateLimit],
   }, async (request, reply) => {
     return controller.resendReceipt(request as any, reply);
   });

@@ -9,10 +9,11 @@ import { providerRegistry } from './ProviderRegistry';
 import { PromptEngine } from './PromptEngine';
 import { responseNormalizer } from './ResponseNormalizer';
 import { logger } from '../config/logger';
-import { ValidationError, ProviderError, NotFoundError, ProviderCredentialError } from '../utils/errors';
+import { ValidationError, ProviderError, NotFoundError, ProviderCredentialError, UnauthorizedError } from '../utils/errors';
 import { calculateStatistics } from '../utils/statistics';
 import { prisma } from '../database/prisma';
 import { decrypt } from '../security/crypto';
+import { assertSafeProviderUrl } from '../security/ssrf';
 import { IAIProvider } from './types';
 import { DiagnosticLogger } from '../utils/diagnostics';
 import { sanitizeNGrams } from './NGramSanitizer';
@@ -1062,9 +1063,14 @@ CRITICAL FORMATTING INSTRUCTIONS:
    * SECURITY: Validates user ownership of provider
    */
   private async getOrCreateProvider(providerId: string, userId?: string): Promise<IAIProvider> {
-    // If instance is already cached in registry, reuse it (saves DB + decrypt + TLS setup)
-    if (providerRegistry.hasProvider(providerId)) {
-      return providerRegistry.getProvider(providerId);
+    if (!userId) {
+      throw new UnauthorizedError('Authentication required to access AI providers');
+    }
+
+    // Reuse cached instance ONLY when ownership is verified for the requesting userId
+    const cached = providerRegistry.getProviderForUser(providerId, userId);
+    if (cached) {
+      return cached;
     }
 
     // Single query joining credentials to eliminate sequential roundtrips
@@ -1073,15 +1079,15 @@ CRITICAL FORMATTING INSTRUCTIONS:
       include: { credentials: true },
     });
 
-    if (!provider) {
-      throw new NotFoundError(`Provider ${providerId}`);
-    }
-
-    // SECURITY: Validate user ownership
-    if (userId && provider.userId !== userId) {
-      logger.warn(`User ${userId} attempted to access provider ${providerId} owned by ${provider.userId}`);
+    if (!provider || provider.userId !== userId) {
+      if (provider && provider.userId !== userId) {
+        logger.warn(`User ${userId} attempted to access provider ${providerId} owned by ${provider.userId}`);
+      }
       throw new NotFoundError(`Provider ${providerId}`); // Don't reveal it exists
     }
+
+    // SSRF guard before initializing any user-configured baseUrl
+    await assertSafeProviderUrl(provider.baseUrl);
 
     let apiKey: string | undefined;
     if (provider.credentials?.encryptedApiKey) {
@@ -1108,9 +1114,10 @@ CRITICAL FORMATTING INSTRUCTIONS:
       Boolean(apiKey)
     );
 
-    // Create provider instance in registry
+    // Create provider instance in registry with owner binding
     const providerInstance = providerRegistry.createProvider({
       id: provider.id,
+      userId: provider.userId,
       type: provider.type,
       name: provider.name,
       baseUrl: provider.baseUrl || undefined,

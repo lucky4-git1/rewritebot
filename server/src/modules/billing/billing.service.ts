@@ -108,8 +108,8 @@ export class BillingService {
     if (!config.razorpay.isConfigured) {
       throw new AppError(
         503,
-        'Razorpay is not configured on the server yet. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in environment variables.',
-        'RAZORPAY_NOT_CONFIGURED'
+        'RAZORPAY_NOT_CONFIGURED',
+        'Razorpay is not configured on the server yet. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in environment variables.'
       );
     }
 
@@ -162,7 +162,7 @@ export class BillingService {
         error?.message ||
         'Unable to create Razorpay order';
       logger.error('Razorpay createOrder failed:', rzpDesc);
-      throw new AppError(502, `Razorpay order creation failed: ${rzpDesc}`, 'RAZORPAY_ORDER_FAILED');
+      throw new AppError(502, 'RAZORPAY_ORDER_FAILED', `Razorpay order creation failed: ${rzpDesc}`);
     }
 
     const created = await prisma.billingOrder.create({
@@ -202,8 +202,8 @@ export class BillingService {
     if (!config.razorpay.isConfigured) {
       throw new AppError(
         503,
-        'Razorpay credentials are missing on the server.',
-        'RAZORPAY_NOT_CONFIGURED'
+        'RAZORPAY_NOT_CONFIGURED',
+        'Razorpay credentials are missing on the server.'
       );
     }
 
@@ -228,14 +228,19 @@ export class BillingService {
       crypto.timingSafeEqual(actualBuf, expectedBuf);
 
     if (!isSignatureValid) {
-      await prisma.billingOrder.update({
-        where: { id: order.id },
-        data: { status: 'failed' },
-      });
+      if (order.status === 'created') {
+        await prisma.billingOrder.update({
+          where: { id: order.id },
+          data: { status: 'failed' },
+        });
+      }
       throw new ValidationError('Payment signature verification failed.');
     }
 
-    const now = new Date();
+    if (order.status === 'failed') {
+      throw new ValidationError('This order failed verification. Please initiate a new checkout.');
+    }
+
     const currentUser = await prisma.user.findUnique({
       where: { id: userId },
       select: { name: true, email: true, planTier: true, planExpiresAt: true },
@@ -245,36 +250,110 @@ export class BillingService {
       throw new NotFoundError('User account not found');
     }
 
-    const baseDate =
-      currentUser.planExpiresAt &&
-      currentUser.planExpiresAt.getTime() > now.getTime() &&
-      currentUser.planTier === order.planId
-        ? currentUser.planExpiresAt
-        : now;
+    // Idempotent replay protection: never re-credit plan duration or re-send emails on replay
+    if (order.status === 'paid') {
+      const effective = resolveEffectivePlan(currentUser.planTier, currentUser.planExpiresAt);
+      const mappedExisting = this.mapOrder(order);
+      return {
+        verified: true,
+        planTier: effective.planTier,
+        planExpiresAt: (currentUser.planExpiresAt || new Date()).toISOString(),
+        dailyManagedLimit: effective.dailyManagedLimit,
+        order: mappedExisting,
+        emailReceipt: {
+          sent: false,
+          recipientEmail: currentUser.email,
+          provider: 'none',
+          reason: 'Order already verified',
+        },
+      };
+    }
 
-    const nextExpiresAt = new Date(baseDate.getTime() + PLAN_DURATION_DAYS * 24 * 60 * 60 * 1000);
-
-    const [updatedOrder] = await prisma.$transaction([
-      prisma.billingOrder.update({
-        where: { id: order.id },
+    const now = new Date();
+    const txResult = await prisma.$transaction(async (tx) => {
+      // Atomic claim prevents concurrent /verify race conditions from extending plan multiple times
+      const claimed = await tx.billingOrder.updateMany({
+        where: {
+          id: order.id,
+          userId,
+          status: 'created',
+        },
         data: {
           status: 'paid',
           razorpayPaymentId: payload.razorpay_payment_id,
           razorpaySignature: payload.razorpay_signature,
           paidAt: now,
         },
-      }),
-      prisma.user.update({
-        where: { id: userId },
-        data: {
-          planTier: order.planId,
-          planExpiresAt: nextExpiresAt,
-        },
-      }),
-    ]);
+      });
 
-    const effective = resolveEffectivePlan(order.planId, nextExpiresAt);
+      if (claimed.count === 0) {
+        const latestOrder = await tx.billingOrder.findUniqueOrThrow({ where: { id: order.id } });
+        const latestUser = await tx.user.findUniqueOrThrow({
+          where: { id: userId },
+          select: { planTier: true, planExpiresAt: true },
+        });
+        return {
+          alreadyProcessed: true,
+          updatedOrder: latestOrder,
+          nextExpiresAt: latestUser.planExpiresAt || now,
+        };
+      }
+
+      const freshUser = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { planTier: true, planExpiresAt: true },
+      });
+
+      const baseDate =
+        freshUser.planExpiresAt &&
+        freshUser.planExpiresAt.getTime() > now.getTime() &&
+        freshUser.planTier === order.planId
+          ? freshUser.planExpiresAt
+          : now;
+
+      const nextExpiresAt = new Date(baseDate.getTime() + PLAN_DURATION_DAYS * 24 * 60 * 60 * 1000);
+
+      const [updatedOrder] = await Promise.all([
+        tx.billingOrder.findUniqueOrThrow({ where: { id: order.id } }),
+        tx.user.update({
+          where: { id: userId },
+          data: {
+            planTier: order.planId,
+            planExpiresAt: nextExpiresAt,
+          },
+        }),
+      ]);
+
+      return {
+        alreadyProcessed: false,
+        updatedOrder,
+        nextExpiresAt,
+      };
+    });
+
+    const { alreadyProcessed, updatedOrder, nextExpiresAt } = txResult;
+    const effective = resolveEffectivePlan(
+      alreadyProcessed ? currentUser.planTier : order.planId,
+      nextExpiresAt
+    );
     const mappedOrder = this.mapOrder(updatedOrder);
+
+    if (alreadyProcessed) {
+      return {
+        verified: true,
+        planTier: effective.planTier,
+        planExpiresAt: nextExpiresAt.toISOString(),
+        dailyManagedLimit: effective.dailyManagedLimit,
+        order: mappedOrder,
+        emailReceipt: {
+          sent: false,
+          recipientEmail: currentUser.email,
+          provider: 'none',
+          reason: 'Order already verified',
+        },
+      };
+    }
+
     const planSpec = getPlanById(order.planId) || BILLING_PLANS[1];
 
     const emailReceipt = await sendReceiptEmail({

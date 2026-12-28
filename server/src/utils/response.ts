@@ -2,6 +2,7 @@ import { FastifyReply } from 'fastify';
 import { ApiResponse, ApiError } from '@rewritebot/shared';
 import { randomUUID } from 'node:crypto';
 import { AppError } from './errors';
+import { config } from '../config';
 
 export function successResponse<T>(reply: FastifyReply, data: T, statusCode = 200): void {
   const response: ApiResponse<T> = {
@@ -37,15 +38,22 @@ export function errorResponse(
 
     reply.status(appErr.statusCode || 500).send(response);
   } else {
-    // Unexpected error
+    // Unexpected error — never leak stack traces or internal messages in production
+    const isProd = config.env === 'production';
     const apiError: ApiError = {
       code: 'INTERNAL_ERROR',
-      message: (error as Error)?.message || 'An unexpected error occurred',
+      message: isProd
+        ? 'An unexpected error occurred'
+        : (error as Error)?.message || 'An unexpected error occurred',
       requestId: id,
-      details: {
-        rawMessage: (error as Error)?.message,
-        stack: (error as Error)?.stack,
-      },
+      ...(isProd
+        ? {}
+        : {
+            details: {
+              rawMessage: (error as Error)?.message,
+              stack: (error as Error)?.stack,
+            },
+          }),
     };
 
     const response: ApiResponse = {

@@ -8,6 +8,7 @@ import { NotFoundError, ValidationError, ForbiddenError } from '../../utils/erro
 import { logger } from '../../config/logger';
 import { DiagnosticLogger } from '../../utils/diagnostics';
 import { freeTierQuotaService } from '../../ai/FreeTierQuotaService';
+import { assertSafeProviderUrl } from '../../security/ssrf';
 
 export type SafeProvider = Provider & {
   hasCustomKey?: boolean;
@@ -66,6 +67,9 @@ export class ProvidersService {
     if (!metadata) {
       throw new ValidationError(`Unknown provider type: ${input.type}`);
     }
+
+    // SSRF defense-in-depth on custom base URLs
+    await assertSafeProviderUrl(input.baseUrl);
 
     // Create provider record
     const provider = await prisma.provider.create({
@@ -138,6 +142,9 @@ export class ProvidersService {
   ): Promise<Provider> {
     // Check ownership
     await this.getProvider(providerId, userId);
+
+    // SSRF defense-in-depth on custom base URL updates
+    await assertSafeProviderUrl(input.baseUrl);
 
     // If setting as default, unset other defaults
     if (input.isDefault === true) {
@@ -509,9 +516,13 @@ export class ProvidersService {
       Boolean(apiKey)
     );
 
+    // SSRF defense-in-depth before initializing provider HTTP client
+    await assertSafeProviderUrl(provider.baseUrl);
+
     // Create provider instance
     const providerInstance = providerRegistry.createProvider({
       id: provider.id,
+      userId: provider.userId,
       type: provider.type,
       name: provider.name,
       baseUrl: provider.baseUrl || undefined,

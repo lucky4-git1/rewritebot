@@ -26,7 +26,19 @@ const broadcastSchema = z.object({
   title: z.string().min(2).max(160),
   message: z.string().min(4).max(4000),
   ctaLabel: z.string().max(60).optional(),
-  ctaUrl: z.string().max(300).optional(),
+  ctaUrl: z
+    .string()
+    .max(300)
+    .refine(
+      (val) => {
+        const trimmed = val.trim();
+        if (!trimmed) return true;
+        if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+        return /^https?:\/\//i.test(trimmed);
+      },
+      { message: 'ctaUrl must be a relative app path (/...) or an http(s) URL' }
+    )
+    .optional(),
 });
 
 function isAdminAuthorized(request: FastifyRequest): boolean {

@@ -23,6 +23,7 @@ import { initializeProviders } from './ai/initProviders';
 
 const server = Fastify({
   logger: logger as any,
+  trustProxy: true,
   requestIdHeader: 'x-request-id',
   requestIdLogLabel: 'requestId',
   disableRequestLogging: false,
@@ -51,9 +52,14 @@ async function registerPlugins() {
     contentSecurityPolicy: false,
   });
 
-  // CORS
+  // CORS (supports single or comma-separated origin whitelist)
+  const allowedOrigins = config.app.corsOrigin
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   await server.register(cors, {
-    origin: config.app.corsOrigin,
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
     credentials: true,
   });
 

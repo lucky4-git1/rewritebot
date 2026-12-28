@@ -9,6 +9,14 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function sanitizeCtaUrl(rawUrl: string | undefined, safeAppBase: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return `${safeAppBase}/app`;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return `${safeAppBase}${trimmed}`;
+  return `${safeAppBase}/app`;
+}
+
 function wrapEditorialHtml(opts: {
   eyebrow: string;
   headline: string;
@@ -18,11 +26,7 @@ function wrapEditorialHtml(opts: {
   footerHtml: string;
 }): string {
   const safeAppBase = config.app.url.replace(/\/$/, '');
-  const resolvedCtaUrl = opts.ctaUrl
-    ? opts.ctaUrl.startsWith('http')
-      ? opts.ctaUrl
-      : `${safeAppBase}${opts.ctaUrl.startsWith('/') ? '' : '/'}${opts.ctaUrl}`
-    : `${safeAppBase}/app`;
+  const resolvedCtaUrl = sanitizeCtaUrl(opts.ctaUrl, safeAppBase);
 
   return `<!DOCTYPE html>
 <html lang="en">

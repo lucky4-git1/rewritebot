@@ -118,10 +118,11 @@ export const NotificationBell: React.FC = () => {
     await markAsRead(item.id);
     if (item.ctaUrl) {
       setOpen(false);
-      if (item.ctaUrl.startsWith('http')) {
-        window.open(item.ctaUrl, '_blank', 'noopener,noreferrer');
-      } else {
-        navigate(item.ctaUrl);
+      const url = item.ctaUrl.trim();
+      if (/^https?:\/\//i.test(url)) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } else if (url.startsWith('/') && !url.startsWith('//') && !url.includes('\\')) {
+        navigate(url);
       }
     }
   };

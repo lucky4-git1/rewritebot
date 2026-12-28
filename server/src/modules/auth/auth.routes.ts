@@ -27,13 +27,17 @@ export async function authRoutes(fastify: FastifyInstance) {
     return controller.login(request as any, reply);
   });
 
-  // Refresh token
-  fastify.post('/refresh', async (request, reply) => {
+  // Refresh token (rate limited)
+  fastify.post('/refresh', {
+    preHandler: [authRateLimit],
+  }, async (request, reply) => {
     return controller.refresh(request as any, reply);
   });
 
-  // Logout
-  fastify.post('/logout', async (request, reply) => {
+  // Logout (rate limited)
+  fastify.post('/logout', {
+    preHandler: [authRateLimit],
+  }, async (request, reply) => {
     return controller.logout(request as any, reply);
   });
 

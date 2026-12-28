@@ -65,11 +65,7 @@ export function decrypt(
     return decrypted;
   } catch (error) {
     throw new ProviderCredentialError(
-      'Stored provider credentials could not be decrypted. Re-enter the provider API key.',
-      {
-        encryptionKeyPresent: !!config.encryption.key,
-        decodedKeyLength: Buffer.from(config.encryption.key, 'base64').length,
-      }
+      'Stored provider credentials could not be decrypted. Re-enter the provider API key.'
     );
   }
 }

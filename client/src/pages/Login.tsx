@@ -35,7 +35,12 @@ export function Login() {
     try {
       await login({ email, password });
       const safeTarget =
-        redirectTarget && redirectTarget.startsWith('/') ? redirectTarget : '/app';
+        redirectTarget &&
+        redirectTarget.startsWith('/') &&
+        !redirectTarget.startsWith('//') &&
+        !redirectTarget.includes('\\')
+          ? redirectTarget
+          : '/app';
       navigate(safeTarget);
     } catch (err: any) {
       setError(apiClient.handleError(err) || 'Invalid email or password');

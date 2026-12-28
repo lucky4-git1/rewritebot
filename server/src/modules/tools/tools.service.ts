@@ -3,6 +3,7 @@ import { prisma } from '../../database/prisma';
 import { aiOrchestrator } from '../../ai/AIOrchestrator';
 import { logger } from '../../config/logger';
 import { calculateStatistics } from '../../utils/statistics';
+import { NotFoundError } from '../../utils/errors';
 
 // In-memory fast cache for plagiarism scan results (10 min TTL, max 200 items)
 interface CachedPlagiarismResult {
@@ -376,12 +377,21 @@ export class ToolsService {
   async checkPlagiarism(userId: string, input: PlagiarismInput) {
     const startTime = Date.now();
 
-    // Fast-path: Check in-memory cache for identical normalized text/model/language
+    // Verify caller owns providerId before checking or returning cached results
+    const ownedProvider = await prisma.provider.findFirst({
+      where: { id: input.providerId, userId },
+      select: { id: true },
+    });
+    if (!ownedProvider) {
+      throw new NotFoundError(`Provider ${input.providerId}`);
+    }
+
+    // Fast-path: Check in-memory cache scoped to user/provider/model/language
     const normalizedText = input.text.trim().replace(/\s+/g, ' ');
     const normalizedLang = (input.language || 'auto').toLowerCase().trim();
     const cacheKey = crypto
       .createHash('sha256')
-      .update(`${input.providerId}:${input.modelId}:${normalizedLang}:${normalizedText}`)
+      .update(`${userId}:${input.providerId}:${input.modelId}:${normalizedLang}:${normalizedText}`)
       .digest('hex');
 
     const cached = PLAGIARISM_CACHE.get(cacheKey);

@@ -68,6 +68,7 @@ export interface IAIProvider {
  */
 export interface ProviderConfig {
   id: string;
+  userId?: string;
   type: string;
   name: string;
   baseUrl?: string;

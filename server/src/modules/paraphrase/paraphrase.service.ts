@@ -5,12 +5,16 @@ import { calculateStatistics } from '../../utils/statistics';
 import { providerHealthManager } from '../../ai/ProviderHealthManager';
 import { logger } from '../../config/logger';
 import { DiagnosticLogger } from '../../utils/diagnostics';
+import { UnauthorizedError } from '../../utils/errors';
 
 export class ParaphraseService {
   /**
    * Paraphrase text
    */
   async paraphrase(userId: string, input: ParaphraseInput, requestId: string): Promise<AIResponse> {
+    if (!userId) {
+      throw new UnauthorizedError('Authentication required');
+    }
     const diag = new DiagnosticLogger(requestId);
     const startTime = Date.now();
     let resolvedProviderId = input.providerId || '';
@@ -24,16 +28,13 @@ export class ParaphraseService {
       });
 
       if (!resolvedProviderId || !resolvedModelId) {
-        const defaultProvider = userId
-          ? (await prisma.provider.findFirst({
-              where: { userId, isDefault: true },
-            })) ||
-            (await prisma.provider.findFirst({
-              where: { userId },
-            }))
-          : (await prisma.provider.findFirst({
-              where: { isDefault: true },
-            })) || (await prisma.provider.findFirst());
+        const defaultProvider =
+          (await prisma.provider.findFirst({
+            where: { userId, isDefault: true },
+          })) ||
+          (await prisma.provider.findFirst({
+            where: { userId },
+          }));
 
         if (defaultProvider) {
           resolvedProviderId = resolvedProviderId || defaultProvider.id;

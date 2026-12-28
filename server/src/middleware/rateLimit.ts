@@ -25,14 +25,19 @@ export function createRateLimiter(options: RateLimitOptions = {}) {
     const key = `${keyPrefix}:${identifier}`;
 
     try {
-      // Get current count
-      const current = await redis.get(key);
-      const count = current ? parseInt(current, 10) : 0;
+      const windowSec = Math.max(1, Math.ceil(windowMs / 1000));
+      const newCount = await redis.incr(key);
+      if (newCount === 1) {
+        await redis.expire(key, windowSec);
+      }
 
-      if (count >= maxRequests) {
-        // Get TTL to inform user when they can retry
-        const ttl = await redis.ttl(key);
-        
+      let ttl = await redis.ttl(key);
+      if (ttl < 0) {
+        await redis.expire(key, windowSec);
+        ttl = windowSec;
+      }
+
+      if (newCount > maxRequests) {
         reply.header('X-RateLimit-Limit', maxRequests.toString());
         reply.header('X-RateLimit-Remaining', '0');
         reply.header('X-RateLimit-Reset', (Date.now() + ttl * 1000).toString());
@@ -43,20 +48,8 @@ export function createRateLimiter(options: RateLimitOptions = {}) {
         );
       }
 
-      // Increment counter
-      if (count === 0) {
-        // First request in window - set with expiry
-        await redis.setex(key, Math.ceil(windowMs / 1000), '1');
-      } else {
-        // Increment existing counter
-        await redis.incr(key);
-      }
-
-      // Add rate limit headers
       reply.header('X-RateLimit-Limit', maxRequests.toString());
-      reply.header('X-RateLimit-Remaining', (maxRequests - count - 1).toString());
-      
-      const ttl = await redis.ttl(key);
+      reply.header('X-RateLimit-Remaining', (maxRequests - newCount).toString());
       reply.header('X-RateLimit-Reset', (Date.now() + ttl * 1000).toString());
     } catch (error) {
       if (error instanceof RateLimitError) {
@@ -91,4 +84,10 @@ export const providerTestRateLimit = createRateLimiter({
   windowMs: 60 * 1000, // 1 minute
   maxRequests: 10,
   keyPrefix: 'provider-test',
+});
+
+export const billingMailRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  maxRequests: 5,
+  keyPrefix: 'billing-mail',
 });
