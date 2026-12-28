@@ -1,11 +1,13 @@
 import crypto from 'crypto';
 import axios from 'axios';
 import {
+  ActivateFreePlanResponse,
   BillingCurrency,
   BillingOrderSummary,
   BillingStatusResponse,
   CreateBillingOrderRequest,
   CreateBillingOrderResponse,
+  EmailReceiptStatus,
   VerifyBillingPaymentRequest,
   VerifyBillingPaymentResponse,
 } from '@rewritebot/shared';
@@ -14,6 +16,8 @@ import { config } from '../../config';
 import { logger } from '../../config/logger';
 import { AppError, NotFoundError, ValidationError } from '../../utils/errors';
 import { BILLING_PLANS, getPlanById, resolveEffectivePlan } from './billing.plans';
+import { freeTierQuotaService } from '../../ai/FreeTierQuotaService';
+import { sendReceiptEmail } from './receiptMailer';
 
 const PLAN_DURATION_DAYS = 30;
 const INR_TAX_RATE = 0.18;
@@ -233,11 +237,15 @@ export class BillingService {
     const now = new Date();
     const currentUser = await prisma.user.findUnique({
       where: { id: userId },
-      select: { planTier: true, planExpiresAt: true },
+      select: { name: true, email: true, planTier: true, planExpiresAt: true },
     });
 
+    if (!currentUser) {
+      throw new NotFoundError('User account not found');
+    }
+
     const baseDate =
-      currentUser?.planExpiresAt &&
+      currentUser.planExpiresAt &&
       currentUser.planExpiresAt.getTime() > now.getTime() &&
       currentUser.planTier === order.planId
         ? currentUser.planExpiresAt
@@ -265,14 +273,115 @@ export class BillingService {
     ]);
 
     const effective = resolveEffectivePlan(order.planId, nextExpiresAt);
+    const mappedOrder = this.mapOrder(updatedOrder);
+    const planSpec = getPlanById(order.planId) || BILLING_PLANS[1];
+
+    const emailReceipt = await sendReceiptEmail({
+      recipientName: currentUser.name,
+      recipientEmail: currentUser.email,
+      order: mappedOrder,
+      plan: planSpec,
+      planExpiresAt: nextExpiresAt.toISOString(),
+    });
 
     return {
       verified: true,
       planTier: effective.planTier,
       planExpiresAt: nextExpiresAt.toISOString(),
       dailyManagedLimit: effective.dailyManagedLimit,
-      order: this.mapOrder(updatedOrder),
+      order: mappedOrder,
+      emailReceipt,
     };
+  }
+
+  async activateFreePlan(
+    userId: string,
+    currency: BillingCurrency = 'INR'
+  ): Promise<ActivateFreePlanResponse> {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, name: true, email: true, planTier: true, planExpiresAt: true },
+    });
+
+    if (!user) {
+      throw new NotFoundError('User account not found');
+    }
+
+    const freePlan = getPlanById('free')!;
+    const now = new Date();
+    const uniqueSuffix = `${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const freeOrderRef = `RB-FREE-${uniqueSuffix}`;
+    const freeReceiptRef = `FREE-${uniqueSuffix}`;
+
+    const createdOrder = await prisma.billingOrder.create({
+      data: {
+        userId: user.id,
+        planId: 'free',
+        planName: freePlan.name,
+        currency: currency === 'USD' ? 'USD' : 'INR',
+        subtotalMinor: 0,
+        taxMinor: 0,
+        tipMinor: 0,
+        totalMinor: 0,
+        status: 'paid',
+        razorpayOrderId: freeOrderRef,
+        razorpayPaymentId: freeReceiptRef,
+        paidAt: now,
+      },
+    });
+
+    await freeTierQuotaService.ensureFreeTierProviderForUser(user.id).catch(() => {});
+
+    const effective = resolveEffectivePlan(user.planTier, user.planExpiresAt);
+    const mappedOrder = this.mapOrder(createdOrder);
+
+    const emailReceipt = await sendReceiptEmail({
+      recipientName: user.name,
+      recipientEmail: user.email,
+      order: mappedOrder,
+      plan: freePlan,
+      planExpiresAt: null,
+    });
+
+    return {
+      activated: true,
+      planTier: effective.planTier,
+      dailyManagedLimit: effective.dailyManagedLimit,
+      order: mappedOrder,
+      emailReceipt,
+    };
+  }
+
+  async resendReceipt(userId: string, orderId: string): Promise<EmailReceiptStatus> {
+    const [user, order] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true, email: true, planExpiresAt: true },
+      }),
+      prisma.billingOrder.findUnique({
+        where: { id: orderId },
+      }),
+    ]);
+
+    if (!user) {
+      throw new NotFoundError('User account not found');
+    }
+
+    if (!order || order.userId !== userId || order.status !== 'paid') {
+      throw new NotFoundError('Paid billing receipt not found for this account.');
+    }
+
+    const mappedOrder = this.mapOrder(order);
+    const planSpec = getPlanById(order.planId) || BILLING_PLANS[0];
+
+    return sendReceiptEmail({
+      recipientName: user.name,
+      recipientEmail: user.email,
+      order: mappedOrder,
+      plan: planSpec,
+      planExpiresAt:
+        order.planId === 'free' || !user.planExpiresAt ? null : user.planExpiresAt.toISOString(),
+    });
   }
 }
 

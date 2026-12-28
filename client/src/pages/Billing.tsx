@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   CreditCard,
   Lock,
+  Mail,
   Receipt as ReceiptIcon,
   ShieldCheck,
   Sparkles,
@@ -16,6 +16,7 @@ import type {
   BillingPlanId,
   BillingPlanSpec,
   BillingStatusResponse,
+  EmailReceiptStatus,
 } from '@rewritebot/shared';
 import { BrandLogo } from '../components/BrandLogo';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -45,9 +46,13 @@ export function Billing() {
   const isDark = useThemeStore((s) => s.isDark);
 
   const initialPlanParam = searchParams.get('plan') as BillingPlanId | null;
+  const initialCurrencyParam = searchParams.get('currency') as BillingCurrency | null;
+  const workbenchRef = useRef<HTMLElement | null>(null);
   const [plans, setPlans] = useState<BillingPlanSpec[]>(DEFAULT_PRICING_PLANS);
   const [razorpayEnabled, setRazorpayEnabled] = useState<boolean>(false);
-  const [currency, setCurrency] = useState<BillingCurrency>('INR');
+  const [currency, setCurrency] = useState<BillingCurrency>(
+    initialCurrencyParam === 'USD' ? 'USD' : 'INR'
+  );
   const [selectedPlanId, setSelectedPlanId] = useState<BillingPlanId>(
     initialPlanParam === 'studio' || initialPlanParam === 'free' ? initialPlanParam : 'pro'
   );
@@ -57,10 +62,22 @@ export function Billing() {
   const [activeReceiptOrder, setActiveReceiptOrder] = useState<BillingOrderSummary | null>(null);
   const [printTrigger, setPrintTrigger] = useState<number>(0);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [resendingOrderId, setResendingOrderId] = useState<string | null>(null);
+  const [emailFeedback, setEmailFeedback] = useState<EmailReceiptStatus | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [successOrder, setSuccessOrder] = useState<BillingOrderSummary | null>(null);
   const [successLimit, setSuccessLimit] = useState<number | undefined>(undefined);
+  const [successEmailReceipt, setSuccessEmailReceipt] = useState<EmailReceiptStatus | null>(null);
   const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (initialPlanParam && workbenchRef.current) {
+      const id = window.setTimeout(() => {
+        workbenchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+      return () => window.clearTimeout(id);
+    }
+  }, [initialPlanParam]);
 
   useEffect(() => {
     let mounted = true;
@@ -101,22 +118,27 @@ export function Billing() {
 
   const handlePlanSelect = (plan: BillingPlanSpec) => {
     setErrorMsg('');
+    setEmailFeedback(null);
     setActiveReceiptOrder(null);
+    if (plan.id === 'free') setTipRate(0);
     setSelectedPlanId(plan.id);
-    setSearchParams({ plan: plan.id });
+    setSearchParams({ plan: plan.id, currency });
     setPrintTrigger((n) => n + 1);
+    workbenchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  const taxRate = currency === 'INR' ? 0.18 : 0;
+  const taxRate = currency === 'INR' && selectedPlan.id !== 'free' ? 0.18 : 0;
   const planBaseMajor = currency === 'INR' ? selectedPlan.monthlyPriceInr : selectedPlan.monthlyPriceUsd;
+  const effectiveTipRate = selectedPlan.id === 'free' ? 0 : tipRate;
   const totalWithTaxAndTipMinor = Math.round(
-    (planBaseMajor + planBaseMajor * taxRate + planBaseMajor * tipRate) * 100
+    (planBaseMajor + planBaseMajor * taxRate + planBaseMajor * effectiveTipRate) * 100
   );
 
-  // Build thermal receipt props either from a verified paid order or live plan preview
+  // Build thermal receipt props either from a verified paid/free order or live plan preview
   const receiptView = useMemo(() => {
     if (activeReceiptOrder) {
       const orderCurrency = activeReceiptOrder.currency;
+      const isFreeOrder = activeReceiptOrder.planId === 'free' && activeReceiptOrder.totalMinor === 0;
       const subtotalMajor = activeReceiptOrder.subtotalMinor / 100;
       const derivedTaxRate =
         activeReceiptOrder.subtotalMinor > 0
@@ -127,25 +149,35 @@ export function Billing() {
           ? activeReceiptOrder.tipMinor / activeReceiptOrder.subtotalMinor
           : 0;
 
-      const items: ReceiptItem[] = [
-        { name: `${activeReceiptOrder.planName} (30d)`, quantity: 1, price: subtotalMajor },
-        { name: 'Razorpay Verified', quantity: 1, price: 0 },
-      ];
+      const items: ReceiptItem[] = isFreeOrder
+        ? [
+            { name: `${activeReceiptOrder.planName} (Forever)`, quantity: 1, price: 0 },
+            { name: '25/day Llama 3.3 70B', quantity: 1, price: 0 },
+            { name: 'Unlimited BYOK + Ollama', quantity: 1, price: 0 },
+          ]
+        : [
+            { name: `${activeReceiptOrder.planName} (30d)`, quantity: 1, price: subtotalMajor },
+            { name: 'Razorpay Verified', quantity: 1, price: 0 },
+          ];
 
       return {
         currency: orderCurrency,
         taxRate: Number(derivedTaxRate.toFixed(2)),
         defaultTip: Number(derivedTipRate.toFixed(2)),
         orderNumber: activeReceiptOrder.razorpayPaymentId || activeReceiptOrder.razorpayOrderId,
-        table: 'PAID · 30d',
+        table: isFreeOrder ? 'FREE · ACTIVE' : 'PAID · 30d',
         date: new Date(activeReceiptOrder.paidAt || activeReceiptOrder.createdAt).toLocaleString(),
-        message: 'Thank you for supporting RewriteBot!',
+        message: user?.email ? `Receipt for ${user.email}` : 'Thank you for supporting RewriteBot!',
         items,
       };
     }
 
     const items: ReceiptItem[] = [
-      { name: `${selectedPlan.name} (30d)`, quantity: 1, price: planBaseMajor },
+      {
+        name: selectedPlan.id === 'free' ? `${selectedPlan.name} (Forever)` : `${selectedPlan.name} (30d)`,
+        quantity: 1,
+        price: planBaseMajor,
+      },
       { name: `${selectedPlan.dailyManagedLimit}/day Llama 3.3`, quantity: 1, price: 0 },
       { name: 'Unlimited BYOK + Ollama', quantity: 1, price: 0 },
     ];
@@ -153,9 +185,9 @@ export function Billing() {
     return {
       currency,
       taxRate,
-      defaultTip: tipRate,
+      defaultTip: effectiveTipRate,
       orderNumber: `RB-${selectedPlan.id.toUpperCase()}-PREVIEW`,
-      table: 'Monthly',
+      table: selectedPlan.id === 'free' ? 'Forever' : 'Monthly',
       date: new Date().toLocaleDateString('en-US', {
         month: 'short',
         day: '2-digit',
@@ -163,22 +195,48 @@ export function Billing() {
       }),
       message:
         selectedPlan.id === 'free'
-          ? 'Free forever · Start anytime'
+          ? user?.email
+            ? `Email receipt -> ${user.email}`
+            : 'Free forever · Email receipt included'
           : 'Secured via Razorpay Checkout',
       items,
     };
-  }, [activeReceiptOrder, selectedPlan, planBaseMajor, currency, taxRate, tipRate]);
+  }, [activeReceiptOrder, selectedPlan, planBaseMajor, currency, taxRate, effectiveTipRate, user?.email]);
 
-  const handleRazorpayCheckout = async () => {
+  const handleCheckoutOrActivate = async () => {
     setErrorMsg('');
+    setEmailFeedback(null);
 
-    if (selectedPlan.id === 'free') {
-      navigate(isAuthenticated ? '/app' : '/register');
+    if (!isAuthenticated) {
+      navigate(
+        `/login?redirect=${encodeURIComponent(`/billing?plan=${selectedPlan.id}&currency=${currency}`)}`
+      );
       return;
     }
 
-    if (!isAuthenticated) {
-      navigate(`/login?redirect=${encodeURIComponent(`/billing?plan=${selectedPlan.id}`)}`);
+    if (selectedPlan.id === 'free') {
+      try {
+        setIsProcessing(true);
+        const activated = await billingService.activateFreePlan({ currency });
+        setStatus((prev) => ({
+          planTier: activated.planTier,
+          planExpiresAt: prev?.planExpiresAt ?? null,
+          dailyManagedLimit: activated.dailyManagedLimit,
+          razorpayEnabled: prev?.razorpayEnabled ?? razorpayEnabled,
+          orders: [activated.order, ...(prev?.orders || [])],
+        }));
+        setActiveReceiptOrder(activated.order);
+        setPrintTrigger((n) => n + 1);
+        setSuccessOrder(activated.order);
+        setSuccessLimit(activated.dailyManagedLimit);
+        setSuccessEmailReceipt(activated.emailReceipt);
+        setEmailFeedback(activated.emailReceipt);
+        setShowSuccessModal(true);
+      } catch (err) {
+        setErrorMsg(apiClient.handleError(err));
+      } finally {
+        setIsProcessing(false);
+      }
       return;
     }
 
@@ -194,7 +252,7 @@ export function Billing() {
       const orderData = await billingService.createOrder({
         planId: selectedPlan.id,
         currency,
-        tipRate,
+        tipRate: effectiveTipRate,
       });
 
       const rzp = new window.Razorpay({
@@ -238,6 +296,8 @@ export function Billing() {
             setPrintTrigger((n) => n + 1);
             setSuccessOrder(verified.order);
             setSuccessLimit(verified.dailyManagedLimit);
+            setSuccessEmailReceipt(verified.emailReceipt ?? null);
+            if (verified.emailReceipt) setEmailFeedback(verified.emailReceipt);
             setShowSuccessModal(true);
           } catch (verifyErr) {
             setErrorMsg(apiClient.handleError(verifyErr));
@@ -256,6 +316,21 @@ export function Billing() {
     } catch (err) {
       setErrorMsg(apiClient.handleError(err));
       setIsProcessing(false);
+    }
+  };
+
+  const handleResendReceiptEmail = async (e: React.MouseEvent, orderId: string) => {
+    e.stopPropagation();
+    setErrorMsg('');
+    setEmailFeedback(null);
+    try {
+      setResendingOrderId(orderId);
+      const res = await billingService.resendReceipt(orderId);
+      setEmailFeedback(res);
+    } catch (err) {
+      setErrorMsg(apiClient.handleError(err));
+    } finally {
+      setResendingOrderId(null);
     }
   };
 
@@ -365,7 +440,12 @@ export function Billing() {
         </section>
 
         {/* Checkout Workbench + Interactive Thermal Receipt Printer */}
-        <section className="grid grid-cols-1 items-start gap-8 rounded-3xl border border-solid border-[var(--rb-border)] bg-[var(--rb-surface)] p-6 shadow-sm lg:grid-cols-[1.15fr_0.85fr] lg:p-10">
+        <section
+          id="billing-workbench"
+          ref={workbenchRef}
+          style={{ scrollMarginTop: '84px' }}
+          className="grid grid-cols-1 items-start gap-8 rounded-3xl border border-solid border-[var(--rb-border)] bg-[var(--rb-surface)] p-6 shadow-sm lg:grid-cols-[1.15fr_0.85fr] lg:p-10"
+        >
           {/* Left: Checkout Summary, Razorpay Button & History */}
           <div className="flex flex-col gap-6">
             <div>
@@ -403,11 +483,11 @@ export function Billing() {
                   {formatMoneyMinor(Math.round(planBaseMajor * taxRate * 100), currency)}
                 </span>
               </div>
-              {tipRate > 0 && (
+              {effectiveTipRate > 0 && (
                 <div className="mb-2 flex items-center justify-between text-[13.5px]">
-                  <span className="text-[var(--rb-text-secondary)]">Creator Tip ({Math.round(tipRate * 100)}%)</span>
+                  <span className="text-[var(--rb-text-secondary)]">Creator Tip ({Math.round(effectiveTipRate * 100)}%)</span>
                   <span className="font-mono font-semibold text-[var(--rb-text)]">
-                    {formatMoneyMinor(Math.round(planBaseMajor * tipRate * 100), currency)}
+                    {formatMoneyMinor(Math.round(planBaseMajor * effectiveTipRate * 100), currency)}
                   </span>
                 </div>
               )}
@@ -422,31 +502,54 @@ export function Billing() {
             {errorMsg && (
               <div
                 role="alert"
-                className="rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-3 text-[13px] font-medium text-red-700 dark:text-red-300"
+                className="rounded-xl border border-solid border-red-500/35 bg-red-500/10 px-4 py-3 text-[13px] font-medium text-red-700 dark:text-red-300"
               >
                 {errorMsg}
               </div>
             )}
 
+            {emailFeedback && (
+              <div
+                className={`rounded-xl border border-solid px-4 py-3 text-[12.5px] leading-relaxed ${
+                  emailFeedback.sent
+                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+                    : 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <Mail size={14} />
+                  {emailFeedback.sent
+                    ? `Official receipt sent to ${emailFeedback.recipientEmail}`
+                    : `Receipt generated for ${emailFeedback.recipientEmail}, but email delivery is not configured yet: ${emailFeedback.reason}`}
+                </span>
+              </div>
+            )}
+
             {!razorpayEnabled && selectedPlan.id !== 'free' && (
-              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-[12.5px] leading-relaxed text-amber-800 dark:text-amber-200">
+              <div className="rounded-xl border border-solid border-amber-500/35 bg-amber-500/10 px-4 py-3 text-[12.5px] leading-relaxed text-amber-800 dark:text-amber-200">
                 <strong>Server notice:</strong> <code>RAZORPAY_KEY_ID</code> and{' '}
                 <code>RAZORPAY_KEY_SECRET</code> are not configured on the API server yet. Add them in your backend environment to activate live Razorpay Checkout.
               </div>
             )}
 
-            {/* Primary Razorpay Action */}
+            {/* Primary Checkout / Free Activation Action */}
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 disabled={isProcessing}
-                onClick={handleRazorpayCheckout}
+                onClick={handleCheckoutOrActivate}
                 className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border-0 bg-[#670626] px-6 py-3.5 text-[14.5px] font-bold text-[#FAF6EF] shadow-[0_10px_24px_rgba(103,6,38,0.3)] transition-all hover:bg-[#52041e] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {selectedPlan.id === 'free' ? (
                   <>
-                    <span>Continue with Starter Free</span>
-                    <ArrowRight size={16} color="#BAD797" />
+                    <Mail size={17} color="#BAD797" />
+                    <span>
+                      {isProcessing
+                        ? 'Activating Free Plan & Issuing Receipt...'
+                        : !isAuthenticated
+                          ? 'Sign In to Activate Free Plan & Email Receipt'
+                          : `Activate Free Plan & Email Receipt (${user?.email})`}
+                    </span>
                   </>
                 ) : (
                   <>
@@ -466,20 +569,20 @@ export function Billing() {
             <div className="flex flex-wrap items-center gap-4 text-[12px] text-[var(--rb-text-muted)]">
               <span className="inline-flex items-center gap-1.5">
                 <Lock size={13} className="text-[#15803d] dark:text-[#BAD797]" />
-                <span>HMAC-SHA256 signature verification</span>
+                <span>HMAC-SHA256 verified billing</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck size={13} className="text-[#15803d] dark:text-[#BAD797]" />
-                <span>UPI, Cards, Netbanking & Wallets</span>
+                <span>UPI, Cards, Netbanking & Email Receipts</span>
               </span>
             </div>
 
             {/* Verified Order History */}
             {isAuthenticated && status && status.orders.length > 0 && (
-              <div className="mt-2 border-t border-[var(--rb-border-light)] pt-5">
+              <div className="mt-2 border-t border-solid border-[var(--rb-border-light)] pt-5">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-[12px] font-bold uppercase tracking-wider text-[var(--rb-text-muted)]">
-                    Paid Receipts (Click to Print)
+                    Issued Receipts (Click to Print)
                   </span>
                   {activeReceiptOrder && (
                     <button
@@ -498,22 +601,31 @@ export function Billing() {
                 <div className="flex flex-col gap-2">
                   {status.orders.map((ord) => {
                     const isViewing = activeReceiptOrder?.id === ord.id;
+                    const isFreeRow = ord.planId === 'free' && ord.totalMinor === 0;
                     return (
-                      <button
+                      <div
                         key={ord.id}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => {
                           setActiveReceiptOrder(ord);
                           setPrintTrigger((n) => n + 1);
                         }}
-                        className={`flex cursor-pointer items-center justify-between rounded-xl border px-4 py-2.5 text-left transition-colors ${
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setActiveReceiptOrder(ord);
+                            setPrintTrigger((n) => n + 1);
+                          }
+                        }}
+                        className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-solid px-4 py-2.5 text-left transition-colors ${
                           isViewing
                             ? 'border-[var(--rb-primary)] bg-[var(--rb-surface-cream)]'
                             : 'border-[var(--rb-border)] bg-transparent hover:bg-[var(--rb-surface-cream)]'
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
-                          <ReceiptIcon size={15} className="text-[var(--rb-primary)]" />
+                          <ReceiptIcon size={15} className="shrink-0 text-[var(--rb-primary)]" />
                           <div>
                             <div className="text-[13px] font-semibold text-[var(--rb-text)]">
                               {ord.planName}
@@ -523,16 +635,30 @@ export function Billing() {
                             </div>
                           </div>
                         </div>
-                        <div className="text-right">
-                          <div className="font-mono text-[13px] font-bold text-[var(--rb-text)]">
-                            {formatMoneyMinor(ord.totalMinor, ord.currency)}
-                          </div>
-                          <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#15803d] dark:text-[#BAD797]">
-                            <CheckCircle2 size={11} />
-                            <span>Paid</span>
+
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            disabled={resendingOrderId === ord.id}
+                            onClick={(e) => handleResendReceiptEmail(e, ord.id)}
+                            title={`Email receipt to ${user?.email || 'your email'}`}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-solid border-[var(--rb-border)] bg-[var(--rb-surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--rb-text)] transition-colors hover:bg-[var(--rb-surface-cream)] disabled:opacity-50"
+                          >
+                            <Mail size={11} />
+                            <span>{resendingOrderId === ord.id ? 'Sending...' : 'Email'}</span>
+                          </button>
+
+                          <div className="text-right">
+                            <div className="font-mono text-[13px] font-bold text-[var(--rb-text)]">
+                              {formatMoneyMinor(ord.totalMinor, ord.currency)}
+                            </div>
+                            <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#15803d] dark:text-[#BAD797]">
+                              <CheckCircle2 size={11} />
+                              <span>{isFreeRow ? 'Active' : 'Paid'}</span>
+                            </div>
                           </div>
                         </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -541,23 +667,23 @@ export function Billing() {
           </div>
 
           {/* Right: Interactive RewriteBot Thermal Receipt Printer */}
-          <div className="flex flex-col items-center rounded-2xl border border-[var(--rb-border-light)] bg-[var(--rb-surface-cream)] px-4 py-8">
+          <div className="flex flex-col items-center rounded-2xl border border-solid border-[var(--rb-border-light)] bg-[var(--rb-surface-cream)] px-4 py-8">
             <p className="mb-4 text-center text-[11px] font-bold uppercase tracking-widest text-[var(--rb-text-muted)]">
               Interactive Thermal Receipt · Pull Down to Tear
             </p>
             <ReceiptPrinter
               store="REWRITEBOT STUDIO"
-              address="Cloud & BYOK Writing Engine"
+              address={user?.email || 'Cloud & BYOK Writing Engine'}
               orderNumber={receiptView.orderNumber}
               table={receiptView.table}
               date={receiptView.date}
               message={receiptView.message}
               items={receiptView.items}
               taxRate={receiptView.taxRate}
-              tips={[0, 0.05, 0.1, 0.15]}
+              tips={selectedPlan.id === 'free' ? [0] : [0, 0.05, 0.1, 0.15]}
               defaultTip={receiptView.defaultTip}
               onTipChange={(nextTip) => {
-                if (!activeReceiptOrder) setTipRate(nextTip);
+                if (!activeReceiptOrder && selectedPlan.id !== 'free') setTipRate(nextTip);
               }}
               currency={receiptView.currency}
               printTrigger={printTrigger}
@@ -571,6 +697,7 @@ export function Billing() {
         open={showSuccessModal}
         order={successOrder}
         dailyManagedLimit={successLimit}
+        emailReceipt={successEmailReceipt}
         onGoToStudio={() => {
           setShowSuccessModal(false);
           navigate('/app');

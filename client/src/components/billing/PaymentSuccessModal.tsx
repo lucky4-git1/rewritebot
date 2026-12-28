@@ -1,12 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, CheckCircle2, Receipt, ShieldCheck, Sparkles, X } from 'lucide-react';
-import type { BillingOrderSummary } from '@rewritebot/shared';
+import { ArrowRight, CheckCircle2, Mail, Receipt, ShieldCheck, Sparkles, X } from 'lucide-react';
+import type { BillingOrderSummary, EmailReceiptStatus } from '@rewritebot/shared';
 
 interface PaymentSuccessModalProps {
   open: boolean;
   order: BillingOrderSummary | null;
   dailyManagedLimit?: number;
+  emailReceipt?: EmailReceiptStatus | null;
   onGoToStudio: () => void;
   onClose: () => void;
 }
@@ -30,6 +31,7 @@ export const PaymentSuccessModal: React.FC<PaymentSuccessModalProps> = ({
   open,
   order,
   dailyManagedLimit,
+  emailReceipt,
   onGoToStudio,
   onClose,
 }) => {
@@ -185,9 +187,13 @@ export const PaymentSuccessModal: React.FC<PaymentSuccessModalProps> = ({
               <CheckCircle2 size={32} />
             </motion.div>
 
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#BAD797]/45 bg-[#BAD797]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#4a662b] dark:text-[#BAD797]">
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-solid border-[#BAD797]/45 bg-[#BAD797]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#4a662b] dark:text-[#BAD797]">
               <Sparkles size={12} />
-              <span>Payment Verified · {order.planName}</span>
+              <span>
+                {order.planId === 'free' && order.totalMinor === 0
+                  ? `Free Plan Activated · ${order.planName}`
+                  : `Payment Verified · ${order.planName}`}
+              </span>
             </div>
 
             <h2
@@ -198,26 +204,46 @@ export const PaymentSuccessModal: React.FC<PaymentSuccessModalProps> = ({
             </h2>
 
             <p className="mt-2 mb-5 text-[14px] leading-relaxed text-[var(--rb-text-secondary)]">
-              Your <strong>{order.planName}</strong> subscription is active
+              Your <strong>{order.planName}</strong> plan is active
               {dailyManagedLimit ? ` with ${dailyManagedLimit.toLocaleString()} daily Llama 3.3 70B rewrites` : ''} and full studio features unlocked.
             </p>
 
-            {/* Verified Razorpay Summary Pill */}
-            <div className="mb-6 rounded-2xl border border-[var(--rb-border)] bg-[var(--rb-surface-cream)] p-4 text-left text-[12.5px]">
+            {/* Verified Receipt Summary Pill */}
+            <div className="mb-6 rounded-2xl border border-solid border-[var(--rb-border)] bg-[var(--rb-surface-cream)] p-4 text-left text-[12.5px]">
               <div className="mb-2 flex items-center justify-between text-[var(--rb-text-secondary)]">
                 <span>Amount Paid</span>
                 <span className="font-mono text-[14px] font-bold text-[var(--rb-text)]">{formatTotal(order)}</span>
               </div>
               <div className="mb-2 flex items-center justify-between text-[var(--rb-text-secondary)]">
-                <span>Razorpay Payment ID</span>
+                <span>{order.planId === 'free' ? 'Receipt Reference' : 'Razorpay Payment ID'}</span>
                 <span className="font-mono text-[11.5px] font-semibold text-[var(--rb-text)]">
                   {order.razorpayPaymentId || order.razorpayOrderId}
                 </span>
               </div>
               <div className="flex items-center gap-1.5 pt-1 text-[11.5px] font-semibold text-[#15803d] dark:text-[#BAD797]">
                 <ShieldCheck size={14} />
-                <span>HMAC-SHA256 verified & thermal receipt printed</span>
+                <span>
+                  {order.planId === 'free'
+                    ? 'Starter Free receipt issued & printed'
+                    : 'HMAC-SHA256 verified & thermal receipt printed'}
+                </span>
               </div>
+              {emailReceipt && (
+                <div
+                  className={`mt-2 flex items-start gap-1.5 text-[11.5px] font-medium ${
+                    emailReceipt.sent
+                      ? 'text-[#15803d] dark:text-[#BAD797]'
+                      : 'text-amber-700 dark:text-amber-300'
+                  }`}
+                >
+                  <Mail size={13} className="mt-0.5 shrink-0" />
+                  <span>
+                    {emailReceipt.sent
+                      ? `Official receipt mailed to ${emailReceipt.recipientEmail}`
+                      : `Email pending setup (${emailReceipt.reason || 'configure SMTP / Resend on server'})`}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Primary & Secondary Actions */}

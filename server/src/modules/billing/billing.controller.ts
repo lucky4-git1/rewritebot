@@ -16,6 +16,10 @@ const verifyPaymentSchema = z.object({
   razorpay_signature: z.string().min(1),
 });
 
+const activateFreeSchema = z.object({
+  currency: z.enum(['INR', 'USD']).default('INR'),
+});
+
 export class BillingController {
   async getPlans(_request: FastifyRequest, reply: FastifyReply): Promise<void> {
     const catalog = billingService.getPlansCatalog();
@@ -43,6 +47,22 @@ export class BillingController {
     const userId = (request as any).user?.id;
     const input = validateSchema(verifyPaymentSchema, request.body);
     const result = await billingService.verifyPayment(userId, input);
+    successResponse(reply, result);
+  }
+
+  async activateFreePlan(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    const userId = (request as any).user?.id;
+    const input = validateSchema(activateFreeSchema, request.body ?? {});
+    const result = await billingService.activateFreePlan(userId, input.currency ?? 'INR');
+    successResponse(reply, result, 201);
+  }
+
+  async resendReceipt(
+    request: FastifyRequest<{ Params: { orderId: string } }>,
+    reply: FastifyReply
+  ): Promise<void> {
+    const userId = (request as any).user?.id;
+    const result = await billingService.resendReceipt(userId, request.params.orderId);
     successResponse(reply, result);
   }
 }

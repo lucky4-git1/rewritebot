@@ -1,9 +1,12 @@
 import {
+  ActivateFreePlanRequest,
+  ActivateFreePlanResponse,
   BillingCurrency,
   BillingPlanSpec,
   BillingStatusResponse,
   CreateBillingOrderRequest,
   CreateBillingOrderResponse,
+  EmailReceiptStatus,
   VerifyBillingPaymentRequest,
   VerifyBillingPaymentResponse,
 } from '@rewritebot/shared';
@@ -70,5 +73,13 @@ export const billingService = {
 
   async verifyPayment(payload: VerifyBillingPaymentRequest): Promise<VerifyBillingPaymentResponse> {
     return apiClient.post<VerifyBillingPaymentResponse>('/billing/verify', payload);
+  },
+
+  async activateFreePlan(payload: ActivateFreePlanRequest): Promise<ActivateFreePlanResponse> {
+    return apiClient.post<ActivateFreePlanResponse>('/billing/activate-free', payload);
+  },
+
+  async resendReceipt(orderId: string): Promise<EmailReceiptStatus> {
+    return apiClient.post<EmailReceiptStatus>(`/billing/orders/${orderId}/resend-receipt`, {});
   },
 };

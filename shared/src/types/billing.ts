@@ -64,10 +64,30 @@ export interface VerifyBillingPaymentRequest {
   razorpay_signature: string;
 }
 
+export interface EmailReceiptStatus {
+  sent: boolean;
+  recipientEmail: string;
+  provider: 'resend' | 'smtp' | 'none';
+  reason?: string;
+}
+
 export interface VerifyBillingPaymentResponse {
   verified: boolean;
   planTier: BillingPlanId;
   planExpiresAt: string;
   dailyManagedLimit: number;
   order: BillingOrderSummary;
+  emailReceipt?: EmailReceiptStatus;
+}
+
+export interface ActivateFreePlanRequest {
+  currency: BillingCurrency;
+}
+
+export interface ActivateFreePlanResponse {
+  activated: boolean;
+  planTier: BillingPlanId;
+  dailyManagedLimit: number;
+  order: BillingOrderSummary;
+  emailReceipt: EmailReceiptStatus;
 }

@@ -32,4 +32,16 @@ export async function billingRoutes(fastify: FastifyInstance) {
   }, async (request, reply) => {
     return controller.verifyPayment(request, reply);
   });
+
+  fastify.post('/activate-free', {
+    preHandler: [authenticate, apiRateLimit],
+  }, async (request, reply) => {
+    return controller.activateFreePlan(request, reply);
+  });
+
+  fastify.post('/orders/:orderId/resend-receipt', {
+    preHandler: [authenticate, apiRateLimit],
+  }, async (request, reply) => {
+    return controller.resendReceipt(request as any, reply);
+  });
 }

@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
   ArrowRight,
-  Receipt,
 } from 'lucide-react';
 import type { BillingCurrency } from '@rewritebot/shared';
 import { useThemeStore } from '../stores/themeStore';
@@ -113,34 +112,9 @@ export function Landing() {
             currency={pricingCurrency}
             compact
             onSelectPlan={(plan) => {
-              if (plan.id === 'free') navigate('/app');
-              else navigate(`/billing?plan=${plan.id}`);
+              navigate(`/billing?plan=${plan.id}&currency=${pricingCurrency}`);
             }}
           />
-
-          <div style={{ marginTop: '24px', textAlign: 'center' }}>
-            <button
-              type="button"
-              onClick={() => navigate('/billing')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '10px 18px',
-                borderRadius: '10px',
-                border: '1px solid var(--rb-border)',
-                background: 'var(--rb-surface)',
-                color: 'var(--rb-text)',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <Receipt size={15} color={isDark ? '#BAD797' : '#670626'} />
-              <span>Open Interactive Billing & Thermal Receipt Preview</span>
-              <ArrowRight size={14} />
-            </button>
-          </div>
         </section>
 
         {/* 7. TYPOGRAPHIC TESTIMONIALS (DIRECTLY ON CANVAS) */}

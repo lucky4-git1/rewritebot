@@ -63,6 +63,15 @@ const envSchema = z.object({
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+
+  // Transactional Receipt Email (Resend API or SMTP)
+  RESEND_API_KEY: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.string().transform(Number).default('587'),
+  SMTP_SECURE: z.string().transform((v) => v === 'true').default('false'),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  EMAIL_FROM: z.string().default('RewriteBot Studio <billing@rewritebot.app>'),
 });
 
 export const DEFAULT_CLOUDFLARE_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -168,6 +177,20 @@ export const config = {
     webhookSecret: parsed.data.RAZORPAY_WEBHOOK_SECRET?.trim() || '',
     isConfigured: Boolean(
       parsed.data.RAZORPAY_KEY_ID?.trim() && parsed.data.RAZORPAY_KEY_SECRET?.trim()
+    ),
+  },
+
+  email: {
+    resendApiKey: parsed.data.RESEND_API_KEY?.trim() || '',
+    smtpHost: parsed.data.SMTP_HOST?.trim() || '',
+    smtpPort: parsed.data.SMTP_PORT,
+    smtpSecure: parsed.data.SMTP_SECURE,
+    smtpUser: parsed.data.SMTP_USER?.trim() || '',
+    smtpPass: parsed.data.SMTP_PASS?.trim() || '',
+    from: parsed.data.EMAIL_FROM.trim(),
+    isConfigured: Boolean(
+      parsed.data.RESEND_API_KEY?.trim() ||
+        (parsed.data.SMTP_HOST?.trim() && parsed.data.SMTP_USER?.trim() && parsed.data.SMTP_PASS?.trim())
     ),
   },
 } as const;
