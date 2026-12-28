@@ -410,12 +410,15 @@ export async function broadcastCampaign(
           .catch(() => {});
       });
 
-      // Execute 6 at a time to stay well below provider burst limits
-      for (let i = 0; i < emailTasks.length; i += 6) {
-        const chunk = emailTasks.slice(i, i + 6).map((fn) => fn());
+      // Pacing: fast chunks for Resend API; gentler pacing for SMTP (especially consumer Gmail)
+      const isResend = Boolean(config.email.resendApiKey);
+      const concurrency = isResend ? 6 : 2;
+      const delayMs = isResend ? 80 : 250;
+      for (let i = 0; i < emailTasks.length; i += concurrency) {
+        const chunk = emailTasks.slice(i, i + concurrency).map((fn) => fn());
         await Promise.allSettled(chunk);
-        if (i + 6 < emailTasks.length) {
-          await new Promise((r) => setTimeout(r, 80));
+        if (i + concurrency < emailTasks.length) {
+          await new Promise((r) => setTimeout(r, delayMs));
         }
       }
     }

@@ -20,6 +20,7 @@ function sanitizeCtaUrl(rawUrl: string | undefined, safeAppBase: string): string
 function wrapEditorialHtml(opts: {
   eyebrow: string;
   headline: string;
+  preheader?: string;
   bodyHtml: string;
   ctaLabel?: string;
   ctaUrl?: string;
@@ -27,11 +28,13 @@ function wrapEditorialHtml(opts: {
 }): string {
   const safeAppBase = config.app.url.replace(/\/$/, '');
   const resolvedCtaUrl = sanitizeCtaUrl(opts.ctaUrl, safeAppBase);
+  const preheaderText = escapeHtml(opts.preheader || opts.headline);
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="UTF-8" /></head>
 <body style="margin:0;padding:24px;background:#F7F3EB;font-family:Inter,system-ui,-apple-system,sans-serif;color:#251F20;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${preheaderText}</div>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E0D7CB;border-radius:16px;overflow:hidden;">
     <tr>
       <td style="background:#670626;padding:24px 28px;color:#FAF6EF;">
@@ -213,27 +216,31 @@ export function buildCampaignEmail(input: {
     )
     .join('');
 
+  const resolvedTextCta = input.ctaUrl
+    ? sanitizeCtaUrl(input.ctaUrl, config.app.url.replace(/\/$/, ''))
+    : '';
   const text = [
     `Hi ${input.recipientName},`,
     '',
     input.title,
     '',
     input.message,
-    ...(input.ctaUrl ? ['', `${input.ctaLabel || 'Open RewriteBot'}: ${input.ctaUrl.startsWith('http') ? input.ctaUrl : `${config.app.url.replace(/\/$/, '')}${input.ctaUrl}`}`] : []),
+    ...(resolvedTextCta ? ['', `${input.ctaLabel || 'Open RewriteBot'}: ${resolvedTextCta}`] : []),
     ...(input.unsubscribeUrl ? ['', `Unsubscribe from ${input.category === 'offer' ? 'offers' : 'updates'}: ${input.unsubscribeUrl}`] : []),
   ].join('\n');
 
   const html = wrapEditorialHtml({
     eyebrow,
     headline: input.title,
+    preheader: input.message.slice(0, 110).replace(/\s+/g, ' '),
     bodyHtml: `
       <p style="margin:0 0 12px;font-size:14px;color:#5a5052;">Hi <strong>${safeName}</strong>,</p>
       ${paragraphsHtml}`,
     ctaLabel: input.ctaLabel || 'Open RewriteBot',
     ctaUrl: input.ctaUrl || '/app',
     footerHtml: input.unsubscribeUrl
-      ? `Receiving RewriteBot ${input.category === 'offer' ? 'offers & promotions' : 'product updates'} · <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:#670626;">One-click unsubscribe</a>.`
-      : 'Sent by RewriteBot Studio.',
+      ? `You received this because you have a RewriteBot Studio account · <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:#670626;">Unsubscribe from ${input.category === 'offer' ? 'offer notices' : 'product updates'}</a>.`
+      : 'Sent to your RewriteBot Studio account.',
   });
 
   return {

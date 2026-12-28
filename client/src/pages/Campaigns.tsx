@@ -27,17 +27,17 @@ export function Campaigns() {
   const [adminCheck, setAdminCheck] = useState<AdminCheckResponse | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
-  const [category, setCategory] = useState<BroadcastCampaignRequest['category']>('offer');
+  const [category, setCategory] = useState<BroadcastCampaignRequest['category']>('update');
   const [audience, setAudience] = useState<BroadcastCampaignRequest['audience']>('all');
   const [sendInApp, setSendInApp] = useState(true);
   const [sendEmail, setSendEmail] = useState(true);
-  const [badgeText, setBadgeText] = useState('LIMITED OFFER');
-  const [title, setTitle] = useState('Creator Pro — 500 Daily Llama 3.3 70B Rewrites');
+  const [badgeText, setBadgeText] = useState('Studio Update');
+  const [title, setTitle] = useState('What’s New in RewriteBot Studio');
   const [message, setMessage] = useState(
-    'Skip daily caps and unlock concurrent multi-mode comparison, Unlimited Originality Guard, and priority inference.\n\nUpgrade directly in Billing with instant Razorpay activation.'
+    'We updated the writing workspace with improved clause restructuring, faster Originality Guard scans, and instant alert preferences.\n\nSign in anytime to try the latest release.'
   );
-  const [ctaLabel, setCtaLabel] = useState('View Plans & Upgrade');
-  const [ctaUrl, setCtaUrl] = useState('/billing?plan=pro');
+  const [ctaLabel, setCtaLabel] = useState('Open Studio');
+  const [ctaUrl, setCtaUrl] = useState('/app');
 
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');

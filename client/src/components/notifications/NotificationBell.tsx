@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -58,7 +59,29 @@ export const NotificationBell: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'feed' | 'prefs'>('feed');
   const [tab, setTab] = useState<'all' | 'alerts' | 'updates'>('all');
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false
+  );
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    if (!open || !isMobile || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open, isMobile]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -87,7 +110,10 @@ export const NotificationBell: React.FC = () => {
     if (!preferences) fetchPreferences();
 
     const onClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inTrigger = containerRef.current?.contains(target);
+      const inPanel = panelRef.current?.contains(target);
+      if (!inTrigger && !inPanel) {
         setOpen(false);
       }
     };
@@ -184,126 +210,192 @@ export const NotificationBell: React.FC = () => {
         )}
       </button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Notifications center"
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 8px)',
-            right: 0,
-            width: 'min(390px, calc(100vw - 24px))',
-            maxHeight: '520px',
-            display: 'flex',
-            flexDirection: 'column',
-            borderRadius: '14px',
-            border: '1px solid var(--rb-border)',
-            background: 'var(--rb-surface)',
-            boxShadow: '0 20px 44px rgba(20, 9, 13, 0.24)',
-            zIndex: 1200,
-            overflow: 'hidden',
-          }}
-        >
-          {/* Header */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '12px 14px',
-              borderBottom: '1px solid var(--rb-border)',
-              background: 'var(--rb-surface-cream)',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--rb-text)' }}>
-                {view === 'prefs' ? 'Alert & Email Preferences' : 'Notifications'}
-              </span>
-              {view === 'feed' && unreadCount > 0 && (
-                <span
+      {open &&
+        (() => {
+          const panel = (
+            <div
+              ref={panelRef}
+              role="dialog"
+              aria-modal={isMobile ? true : undefined}
+              aria-label="Notifications center"
+              style={
+                isMobile
+                  ? {
+                      position: 'fixed',
+                      left: '10px',
+                      right: '10px',
+                      bottom: 'max(10px, env(safe-area-inset-bottom))',
+                      maxHeight: 'min(82dvh, 620px)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      borderRadius: '20px',
+                      border: '1px solid var(--rb-border)',
+                      background: 'var(--rb-surface)',
+                      boxShadow: '0 24px 56px rgba(15, 7, 10, 0.36)',
+                      zIndex: 1301,
+                      overflow: 'hidden',
+                    }
+                  : {
+                      position: 'absolute',
+                      top: 'calc(100% + 8px)',
+                      right: 0,
+                      width: 'min(400px, calc(100vw - 24px))',
+                      maxHeight: 'min(540px, calc(100dvh - 88px))',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      borderRadius: '14px',
+                      border: '1px solid var(--rb-border)',
+                      background: 'var(--rb-surface)',
+                      boxShadow: '0 20px 44px rgba(20, 9, 13, 0.24)',
+                      zIndex: 1200,
+                      overflow: 'hidden',
+                    }
+              }
+            >
+              {isMobile && (
+                <div
+                  aria-hidden
                   style={{
-                    fontSize: '10.5px',
-                    fontWeight: 700,
-                    padding: '2px 7px',
-                    borderRadius: '999px',
-                    background: 'var(--rb-primary-light)',
-                    color: 'var(--rb-primary)',
+                    display: 'flex',
+                    justifyContent: 'center',
+                    paddingTop: '8px',
+                    paddingBottom: '2px',
+                    background: 'var(--rb-surface-cream)',
                   }}
                 >
-                  {unreadCount} new
-                </span>
+                  <span
+                    style={{
+                      width: '36px',
+                      height: '4px',
+                      borderRadius: '999px',
+                      background: 'var(--rb-border)',
+                    }}
+                  />
+                </div>
               )}
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              {view === 'feed' && unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={markAllAsRead}
-                  title="Mark all as read"
+              {/* Header */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  padding: isMobile ? '10px 16px 12px' : '12px 14px',
+                  borderBottom: '1px solid var(--rb-border)',
+                  background: 'var(--rb-surface-cream)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <span
+                    style={{
+                      fontSize: isMobile ? '15px' : '13.5px',
+                      fontWeight: 700,
+                      color: 'var(--rb-text)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {view === 'prefs' ? 'Alert & Email Preferences' : 'Notifications'}
+                  </span>
+                  {view === 'feed' && unreadCount > 0 && (
+                    <span
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: '999px',
+                        background: 'var(--rb-primary-light)',
+                        color: 'var(--rb-primary)',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {unreadCount} new
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  {view === 'feed' && unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllAsRead}
+                      title="Mark all as read"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        height: isMobile ? '34px' : '28px',
+                        padding: isMobile ? '0 10px' : '0 8px',
+                        borderRadius: '8px',
+                        border: '1px solid var(--rb-border)',
+                        background: 'var(--rb-surface)',
+                        color: 'var(--rb-text-secondary)',
+                        fontSize: '11.5px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <CheckCheck size={13} />
+                      <span>Read all</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setView(view === 'feed' ? 'prefs' : 'feed')}
+                    title={view === 'feed' ? 'Manage email & alert settings' : 'Back to notifications'}
+                    aria-label={view === 'feed' ? 'Manage alert settings' : 'Back to notifications'}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: isMobile ? '34px' : '28px',
+                      height: isMobile ? '34px' : '28px',
+                      borderRadius: '8px',
+                      border: '1px solid var(--rb-border)',
+                      background: view === 'prefs' ? '#670626' : 'var(--rb-surface)',
+                      color: view === 'prefs' ? '#FAF6EF' : 'var(--rb-text)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Settings2 size={15} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    aria-label="Close notifications"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: isMobile ? '34px' : '28px',
+                      height: isMobile ? '34px' : '28px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: 'transparent',
+                      color: 'var(--rb-text-muted)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              </div>
+
+              {view === 'prefs' ? (
+                <div
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '4px 8px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--rb-border)',
-                    background: 'var(--rb-surface)',
-                    color: 'var(--rb-text-secondary)',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
+                    padding: isMobile ? '16px' : '14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '12px',
+                    overflowY: 'auto',
+                    overscrollBehavior: 'contain',
                   }}
                 >
-                  <CheckCheck size={12} />
-                  <span>Read all</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setView(view === 'feed' ? 'prefs' : 'feed')}
-                title={view === 'feed' ? 'Manage email & alert settings' : 'Back to notifications'}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--rb-border)',
-                  background: view === 'prefs' ? '#670626' : 'var(--rb-surface)',
-                  color: view === 'prefs' ? '#FAF6EF' : 'var(--rb-text)',
-                  cursor: 'pointer',
-                }}
-              >
-                <Settings2 size={13} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close notifications"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'var(--rb-text-muted)',
-                  cursor: 'pointer',
-                }}
-              >
-                <X size={14} />
-              </button>
-            </div>
-          </div>
-
-          {view === 'prefs' ? (
-            <div style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '12px', overflowY: 'auto' }}>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--rb-text-secondary)', lineHeight: 1.5 }}>
                 Choose which notifications and automatic emails you receive. Important billing receipts and security alerts stay enabled.
               </p>
@@ -393,10 +485,12 @@ export const NotificationBell: React.FC = () => {
               <div
                 style={{
                   display: 'flex',
-                  gap: '4px',
-                  padding: '8px 12px',
+                  gap: '6px',
+                  padding: isMobile ? '10px 14px' : '8px 12px',
                   borderBottom: '1px solid var(--rb-border-light)',
                   background: 'var(--rb-surface)',
+                  overflowX: 'auto',
+                  scrollbarWidth: 'none',
                 }}
               >
                 {(
@@ -413,14 +507,16 @@ export const NotificationBell: React.FC = () => {
                       type="button"
                       onClick={() => setTab(t.id)}
                       style={{
-                        padding: '4px 10px',
+                        padding: isMobile ? '6px 12px' : '4px 10px',
                         borderRadius: '999px',
                         border: 'none',
-                        fontSize: '11.5px',
+                        fontSize: isMobile ? '12px' : '11.5px',
                         fontWeight: active ? 700 : 500,
                         background: active ? '#670626' : 'var(--rb-surface-cream)',
                         color: active ? '#FAF6EF' : 'var(--rb-text-secondary)',
                         cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
                       }}
                     >
                       {t.label}
@@ -430,7 +526,7 @@ export const NotificationBell: React.FC = () => {
               </div>
 
               {/* Feed List */}
-              <div style={{ overflowY: 'auto', flex: 1 }}>
+              <div style={{ overflowY: 'auto', flex: 1, overscrollBehavior: 'contain' }}>
                 {filteredItems.length === 0 ? (
                   <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--rb-text-muted)', fontSize: '13px' }}>
                     You’re all caught up! No notifications in this tab yet.
@@ -444,7 +540,7 @@ export const NotificationBell: React.FC = () => {
                         key={item.id}
                         onClick={() => markAsRead(item.id)}
                         style={{
-                          padding: '12px 14px',
+                          padding: isMobile ? '14px 16px' : '12px 14px',
                           borderBottom: '1px solid var(--rb-border-light)',
                           background: item.isRead ? 'transparent' : 'var(--rb-surface-cream)',
                           cursor: 'pointer',
@@ -500,13 +596,13 @@ export const NotificationBell: React.FC = () => {
                               handleActionClick(item);
                             }}
                             style={{
-                              marginTop: '8px',
-                              padding: '5px 10px',
-                              borderRadius: '6px',
+                              marginTop: '10px',
+                              padding: isMobile ? '8px 14px' : '5px 10px',
+                              borderRadius: '8px',
                               border: 'none',
                               background: '#670626',
                               color: '#FAF6EF',
-                              fontSize: '11.5px',
+                              fontSize: isMobile ? '12.5px' : '11.5px',
                               fontWeight: 600,
                               cursor: 'pointer',
                             }}
@@ -521,8 +617,32 @@ export const NotificationBell: React.FC = () => {
               </div>
             </>
           )}
-        </div>
-      )}
+            </div>
+          );
+
+          if (isMobile && typeof document !== 'undefined') {
+            return createPortal(
+              <>
+                <div
+                  aria-hidden
+                  onClick={() => setOpen(false)}
+                  style={{
+                    position: 'fixed',
+                    inset: 0,
+                    background: 'rgba(15, 7, 10, 0.52)',
+                    backdropFilter: 'blur(4px)',
+                    WebkitBackdropFilter: 'blur(4px)',
+                    zIndex: 1300,
+                  }}
+                />
+                {panel}
+              </>,
+              document.body
+            );
+          }
+
+          return panel;
+        })()}
     </div>
   );
 };
