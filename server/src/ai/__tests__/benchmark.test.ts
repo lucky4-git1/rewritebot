@@ -1,7 +1,8 @@
 import assert from 'assert';
-import { linguisticEvaluator, DEFAULT_EVALUATOR_WEIGHTS } from '../LinguisticEvaluator';
+import { linguisticEvaluator } from '../LinguisticEvaluator';
 import { qualityGate } from '../QualityGate';
 import { detectAIFingerprints, postProcessHumanizeText } from '../HumanizerPostProcessor';
+import { sanitizeNGrams } from '../NGramSanitizer';
 
 console.log('--- RUNNING LINGUISTIC & SEMANTIC EVALUATOR BENCHMARK ---');
 
@@ -73,6 +74,8 @@ assert(cleanedHumanize.modified === true, 'Should clean up AI connectors, em-das
 assert(!cleanedHumanize.text.includes('—'), 'Em-dashes should be removed');
 assert(!/\bFurthermore\b/i.test(cleanedHumanize.text), 'Furthermore should be stripped/replaced');
 assert(!/\butilize\b/i.test(cleanedHumanize.text), 'utilize should become use');
+assert(!/thereby\s+improving/i.test(cleanedHumanize.text), 'thereby -ing tail should be rewritten naturally');
+assert(!/\bnot\s+only\b[\s\S]+\bbut\s+also\b/i.test(cleanedHumanize.text), 'not only...but also tell should be eliminated');
 assert(/\bdon't\b/i.test(cleanedHumanize.text), 'Humanize mode should contract do not -> don\'t');
 
 const cleanedAcademic = postProcessHumanizeText('Teams do not need manual sorting.', { mode: 'academic' });
@@ -86,6 +89,17 @@ console.log('Uniform rhythm burstiness SD:', uniformHumanizeEval.burstinessVaria
 assert(uniformHumanizeEval.issues.some(i => i.includes('sentence pacing')), 'Humanize mode should flag flat uniform sentence lengths');
 console.log('✓ Test 7 Passed: Anti-AI fingerprint detection & post-processing verified.');
 
+// Test 8: Turnitin 5/6-gram Patchwriting Decoupler (NGramSanitizer)
+console.log('\nTesting Test 8: Turnitin N-Gram Patchwriting Sanitization...');
+const srcPassage = 'During the second term of the academic year 2016/2017, 860 female students participated in a cross-sectional study associated with dysmenorrhea.';
+const lazyOutput = 'Records confirm that during the second term of the academic year 2016/2017, 860 female students participated in a cross-sectional study associated with dysmenorrhea.';
+const nGramRes = sanitizeNGrams(srcPassage, lazyOutput);
+console.log('Sanitized text:', nGramRes.text);
+console.log('Sanitized count:', nGramRes.sanitizedCount, 'Remaining >=6-grams:', nGramRes.detectedMatches.length);
+assert(nGramRes.modified === true && nGramRes.sanitizedCount > 0, 'NGramSanitizer should actively decouple Turnitin patchwriting runs');
+assert(nGramRes.detectedMatches.length === 0, 'Remaining 6-gram overlaps should be broken cleanly');
+console.log('✓ Test 8 Passed: Turnitin patchwriting sequences decoupled.');
+
 console.log('\n======================================================');
-console.log('ALL 7 LINGUISTIC & ANTI-AI BENCHMARK TESTS PASSED!');
+console.log('ALL 8 LINGUISTIC, ANTI-AI & TURNITIN BENCHMARK TESTS PASSED!');
 console.log('======================================================');

@@ -7,10 +7,17 @@ import { NotificationBell } from '../components/notifications/NotificationBell';
 import { useAuthStore } from '../stores/authStore';
 import { useThemeStore } from '../stores/themeStore';
 import { getMicroToolBySlug, MICRO_TOOLS } from '../components/tools/microToolsCatalog';
-import { PdfConverterTool, PdfMergeSplitTool } from '../components/tools/PdfMicroTools';
 import {
+  ImageToPdfTool,
+  PdfConverterTool,
+  PdfMergeSplitTool,
+} from '../components/tools/PdfMicroTools';
+import {
+  AiDetectorTool,
   CitationGeneratorTool,
   DocumentConverterTool,
+  EssayCheckerTool,
+  PassiveVoiceTool,
   ReadabilityCheckerTool,
   TextCleanerTool,
   TextCompareTool,
@@ -315,6 +322,12 @@ export function MicroTools() {
             {activeTool.slug === 'readability-checker' && (
               <ReadabilityCheckerTool onSendToStudio={handleSendToStudio} isDark={isDark} />
             )}
+            {activeTool.slug === 'ai-detector' && (
+              <AiDetectorTool onSendToStudio={handleSendToStudio} isDark={isDark} />
+            )}
+            {activeTool.slug === 'passive-voice' && (
+              <PassiveVoiceTool onSendToStudio={handleSendToStudio} isDark={isDark} />
+            )}
             {activeTool.slug === 'text-cleaner' && (
               <TextCleanerTool onSendToStudio={handleSendToStudio} />
             )}
@@ -322,10 +335,14 @@ export function MicroTools() {
             {activeTool.slug === 'pdf-converter' && (
               <PdfConverterTool onSendToStudio={handleSendToStudio} />
             )}
+            {activeTool.slug === 'image-to-pdf' && <ImageToPdfTool />}
             {activeTool.slug === 'document-converter' && (
               <DocumentConverterTool onSendToStudio={handleSendToStudio} />
             )}
             {activeTool.slug === 'citation-generator' && <CitationGeneratorTool />}
+            {activeTool.slug === 'essay-checker' && (
+              <EssayCheckerTool onSendToStudio={handleSendToStudio} />
+            )}
             {activeTool.slug === 'text-compare' && (
               <TextCompareTool onSendToStudio={handleSendToStudio} />
             )}

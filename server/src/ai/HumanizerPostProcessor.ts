@@ -147,6 +147,7 @@ export function postProcessHumanizeText(rawText: string, options: PostProcessOpt
       [/\bmyriad\b/gi, 'many'],
       [/\bin\s+spite\s+of\s+the\s+fact\s+that\b/gi, 'even though'],
       [/\bdue\s+to\s+the\s+fact\s+that\b/gi, 'because'],
+      [/\bin\s+today['’]s\s+fast-paced\s+(?:world|landscape|environment|era)\b/gi, 'today'],
     ];
 
     for (const [pattern, replacement] of lexicalSwaps) {
@@ -154,6 +155,21 @@ export function postProcessHumanizeText(rawText: string, options: PostProcessOpt
       text = text.replace(pattern, (matched) => matchCase(matched, replacement));
       if (text !== prev) replacementsApplied++;
     }
+
+    // Break ZeroGPT / GPTZero syntactic tells (", thereby -ing" and "not only ... but also")
+    const beforeThereby = text;
+    text = text.replace(
+      /,\s*(?:thereby|thus|effectively)\s+([a-z]+ing)\b/gi,
+      ' while $1'
+    );
+    if (text !== beforeThereby) replacementsApplied++;
+
+    const beforeNotOnly = text;
+    text = text.replace(
+      /\bnot\s+only\s+([^,.!?]{2,60}?)\s*,?\s*\bbut\s+also\b/gi,
+      'both $1 and'
+    );
+    if (text !== beforeNotOnly) replacementsApplied++;
   }
 
   // 3. Apply natural contractions in conversational/natural/casual humanize modes

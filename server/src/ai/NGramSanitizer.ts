@@ -307,10 +307,9 @@ export function sanitizeNGrams(originalText: string, candidateText: string): San
     };
   }
 
-  // Fast check: If word tokens differ significantly (over 25% word difference), passive matches of >= 6 words are rare
   const oWords = toWordTokens(originalText);
-  const cWords = toWordTokens(candidateText);
-  if (oWords.length < 6 || cWords.length < 6) {
+  const cWordsInitial = toWordTokens(candidateText);
+  if (oWords.length < 5 || cWordsInitial.length < 5) {
     return {
       text: candidateText,
       modified: false,
@@ -319,31 +318,83 @@ export function sanitizeNGrams(originalText: string, candidateText: string): San
     };
   }
 
-  // Linear-time Set check for 6-gram matches
-  const o6Grams = new Set<string>();
-  for (let j = 0; j <= oWords.length - 6; j++) {
-    o6Grams.add(oWords.slice(j, j + 6).join(' '));
-  }
+  const findOverlaps = (targetText: string, gramSize: number): NGramMatch[] => {
+    const cWords = toWordTokens(targetText);
+    if (cWords.length < gramSize || oWords.length < gramSize) return [];
+    const oGrams = new Set<string>();
+    for (let j = 0; j <= oWords.length - gramSize; j++) {
+      oGrams.add(oWords.slice(j, j + gramSize).join(' '));
+    }
+    const found: NGramMatch[] = [];
+    for (let i = 0; i <= cWords.length - gramSize; i++) {
+      const chunk = cWords.slice(i, i + gramSize).join(' ');
+      if (oGrams.has(chunk) && !isExemptProperNounOrAcronym(chunk)) {
+        found.push({
+          length: gramSize,
+          phrase: chunk,
+          isProperNounOrAcronym: false,
+          outputStartIndex: i,
+          outputEndIndex: i + gramSize,
+        });
+        i += gramSize - 1;
+      }
+    }
+    return found;
+  };
 
-  const finalMatches: NGramMatch[] = [];
-  for (let i = 0; i <= cWords.length - 6; i++) {
-    const chunk = cWords.slice(i, i + 6).join(' ');
-    if (o6Grams.has(chunk) && !isExemptProperNounOrAcronym(chunk)) {
-      finalMatches.push({
-        length: 6,
-        phrase: chunk,
-        isProperNounOrAcronym: false,
-        outputStartIndex: i,
-        outputEndIndex: i + 6,
+  let workingText = candidateText;
+  let sanitizedCount = 0;
+  const initialOverlaps = findOverlaps(workingText, 5);
+
+  if (initialOverlaps.length > 0) {
+    // 1. Apply academic phrase decouplers ONLY when candidate still carries 5+ word overlaps
+    for (const rule of ACADEMIC_PHRASE_DECOUPLERS) {
+      const before = workingText;
+      workingText = workingText.replace(rule.pattern, rule.replacement);
+      if (workingText !== before) {
+        sanitizedCount++;
+      }
+    }
+
+    // 2. For any remaining 5+ word overlapping sentences, apply targeted syntactic pivot swaps
+    const remainingOverlaps = findOverlaps(workingText, 5);
+    if (remainingOverlaps.length > 0) {
+      const sentences = workingText.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g) || [workingText];
+      const normalizedOverlapPhrases = remainingOverlaps.map((m) => m.phrase);
+
+      const safePivots = CONNECTOR_PIVOTS.filter(
+        (p) => !['\\bof the\\b', '\\bin the\\b', '\\bfor the\\b', '\\bon the\\b'].includes(p.pattern.source)
+      );
+
+      const updatedSentences = sentences.map((sentence) => {
+        const normalizedSentence = toWordTokens(sentence).join(' ');
+        const hasOverlap = normalizedOverlapPhrases.some((ph) =>
+          normalizedSentence.includes(ph)
+        );
+        if (!hasOverlap) return sentence;
+
+        let patched = sentence;
+        for (const pivot of safePivots) {
+          const next = patched.replace(pivot.pattern, pivot.replacement);
+          if (next !== patched) {
+            patched = next;
+            sanitizedCount++;
+            break;
+          }
+        }
+        return patched;
       });
-      i += 5; // Skip ahead to avoid duplicate overlapping chunks
+
+      workingText = updatedSentences.join('');
     }
   }
 
+  const finalMatches = findOverlaps(workingText, 6);
+
   return {
-    text: candidateText,
-    modified: false,
-    sanitizedCount: 0,
+    text: workingText,
+    modified: workingText !== candidateText,
+    sanitizedCount,
     detectedMatches: finalMatches,
   };
 }

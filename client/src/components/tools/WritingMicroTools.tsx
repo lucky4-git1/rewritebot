@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { analyzeTextHeatmap } from '@rewritebot/shared';
-import { ArrowRight, Check, Copy, Download, Search, Trash2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, CheckCircle2, Copy, Download, Search, Trash2 } from 'lucide-react';
 import {
+  analyzeAIDetectorMetrics,
   analyzeDetailedText,
+  analyzeEssayStructure,
+  analyzePassiveAndFillers,
   applyTextTransform,
   formatCitations,
   type CitationMetadata,
@@ -58,6 +61,48 @@ function StudioFunnelBar({
         <span>{label}</span>
         <ArrowRight size={14} />
       </button>
+    </div>
+  );
+}
+
+function StatTile({
+  label,
+  value,
+  accent,
+}: {
+  label: string;
+  value: string | number;
+  accent?: string;
+}) {
+  return (
+    <div
+      style={{
+        padding: '12px 14px',
+        borderRadius: '12px',
+        border: '1px solid var(--rb-border)',
+        background: 'var(--rb-surface-cream)',
+      }}
+    >
+      <div
+        style={{
+          fontSize: '11px',
+          fontWeight: 700,
+          textTransform: 'uppercase',
+          color: 'var(--rb-text-muted)',
+        }}
+      >
+        {label}
+      </div>
+      <div
+        style={{
+          fontSize: '20px',
+          fontWeight: 800,
+          color: accent || 'var(--rb-text)',
+          marginTop: '2px',
+        }}
+      >
+        {value}
+      </div>
     </div>
   );
 }
@@ -845,6 +890,314 @@ export const TextCompareTool: React.FC<{ onSendToStudio: (t: string) => void }> 
       </div>
 
       <StudioFunnelBar text={revised || original} onSendToStudio={onSendToStudio} />
+    </div>
+  );
+};
+
+export const AiDetectorTool: React.FC<{ onSendToStudio: (t: string) => void; isDark: boolean }> = ({
+  onSendToStudio,
+  isDark,
+}) => {
+  const [text, setText] = useState(
+    'Furthermore, it is imperative to note that artificial intelligence plays a pivotal role in transforming modern workflows. By leveraging innovative methodologies, organizations can streamline complex operations effectively, thereby enhancing overall productivity. Wait—does real writing sound like that? Usually not. People write unevenly.'
+  );
+  const analysis = useMemo(() => analyzeAIDetectorMetrics(text), [text]);
+  const h = analysis.heatmap;
+
+  const badgeStyle = (risk: 'low' | 'medium' | 'high') => {
+    if (risk === 'high') {
+      return {
+        bg: isDark ? 'rgba(220,38,38,0.22)' : 'rgba(220,38,38,0.12)',
+        border: isDark ? 'rgba(248,113,113,0.45)' : 'rgba(220,38,38,0.3)',
+        color: isDark ? '#fca5a5' : '#991b1b',
+      };
+    }
+    if (risk === 'medium') {
+      return {
+        bg: isDark ? 'rgba(217,119,6,0.22)' : 'rgba(217,119,6,0.12)',
+        border: isDark ? 'rgba(251,191,36,0.45)' : 'rgba(217,119,6,0.3)',
+        color: isDark ? '#fcd34d' : '#92400e',
+      };
+    }
+    return {
+      bg: isDark ? 'rgba(22,163,74,0.18)' : 'rgba(22,163,74,0.10)',
+      border: isDark ? 'rgba(74,222,128,0.38)' : 'rgba(22,163,74,0.26)',
+      color: isDark ? '#86efac' : '#166534',
+    };
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <textarea
+        rows={7}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Paste text to inspect GPTZero/ZeroGPT risk signals, sentence burstiness, and lexical variety…"
+        style={{
+          width: '100%',
+          boxSizing: 'border-box',
+          padding: '14px',
+          borderRadius: '12px',
+          border: '1px solid var(--rb-border)',
+          background: 'var(--rb-surface)',
+          color: 'var(--rb-text)',
+          fontSize: '14px',
+          lineHeight: 1.6,
+          fontFamily: 'inherit',
+        }}
+      />
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
+        <StatTile label="AI Signal Score" value={`${analysis.aiLikelihoodScore}%`} accent="#670626" />
+        <StatTile label="Classification" value={analysis.verdict} accent="#2563eb" />
+        <StatTile label="Burstiness SD" value={`${h.burstinessStdDev} w`} accent="#059669" />
+        <StatTile label="Lexical Diversity" value={`${analysis.lexicalDiversityPercent}%`} accent="#d97706" />
+        <StatTile label="Bigram Repeat" value={`${analysis.bigramRepetitionPercent}%`} accent="#7c3aed" />
+        <StatTile label="Human Sentences" value={`${h.lowRiskCount}/${h.totalSentences}`} accent="#0f766e" />
+      </div>
+
+      {h.sentences.length > 0 && (
+        <div
+          style={{
+            padding: '14px 16px',
+            borderRadius: '12px',
+            border: '1px solid var(--rb-border)',
+            background: 'var(--rb-surface-cream)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
+        >
+          <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rb-text-secondary)', textTransform: 'uppercase' }}>
+            Sentence-Level Cadence & AI-Tell Signals
+          </div>
+          {h.sentences.map((s, idx) => {
+            const c = badgeStyle(s.risk);
+            return (
+              <div
+                key={idx}
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: '8px',
+                  background: c.bg,
+                  border: `1px solid ${c.border}`,
+                  color: 'var(--rb-text)',
+                  fontSize: '13.5px',
+                  lineHeight: 1.5,
+                }}
+              >
+                <div>{s.text}</div>
+                <div style={{ marginTop: '4px', fontSize: '11.5px', fontWeight: 600, color: c.color }}>
+                  {s.wordCount} words · {s.risk.toUpperCase()} AI signal ·{' '}
+                  {s.reasons.length > 0 ? s.reasons.join(', ') : 'Natural cadence'}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <StudioFunnelBar
+        text={text}
+        onSendToStudio={onSendToStudio}
+        label="Humanize Flagged Sentences in Studio"
+      />
+    </div>
+  );
+};
+
+export const PassiveVoiceTool: React.FC<{ onSendToStudio: (t: string) => void; isDark: boolean }> = ({
+  onSendToStudio,
+  isDark,
+}) => {
+  const [text, setText] = useState(
+    'The quarterly financial report was carefully reviewed by the committee. In order to improve results, we basically need to focus on really clear milestones that were defined last month.'
+  );
+  const res = useMemo(() => analyzePassiveAndFillers(text), [text]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <textarea
+        rows={6}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Paste your draft to catch passive-voice clauses and weak filler words…"
+        style={{
+          width: '100%',
+          boxSizing: 'border-box',
+          padding: '14px',
+          borderRadius: '12px',
+          border: '1px solid var(--rb-border)',
+          background: 'var(--rb-surface)',
+          color: 'var(--rb-text)',
+          fontSize: '14px',
+          lineHeight: 1.6,
+          fontFamily: 'inherit',
+        }}
+      />
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
+        <StatTile label="Passive Sentences" value={`${res.passiveCount}/${res.totalSentences}`} accent="#b45309" />
+        <StatTile label="Passive Rate" value={`${res.passivePercent}%`} accent="#670626" />
+        <StatTile label="Filler / Weak Hits" value={res.weakWordCount} accent="#dc2626" />
+      </div>
+
+      {res.topWeakWords.length > 0 && (
+        <div
+          style={{
+            padding: '12px 14px',
+            borderRadius: '12px',
+            border: '1px solid var(--rb-border)',
+            background: 'var(--rb-surface-cream)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '8px',
+            alignItems: 'center',
+          }}
+        >
+          <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rb-text-secondary)' }}>
+            Trim or Replace:
+          </span>
+          {res.topWeakWords.map((item) => (
+            <span
+              key={item.word}
+              style={{
+                padding: '4px 10px',
+                borderRadius: '999px',
+                border: '1px solid var(--rb-border)',
+                background: 'var(--rb-surface)',
+                fontSize: '12px',
+                fontWeight: 600,
+              }}
+            >
+              “{item.word}” ×{item.count}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {res.sentences.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {res.sentences.map((s, idx) => {
+            const hasIssue = s.isPassive || s.weakMatches.length > 0;
+            return (
+              <div
+                key={idx}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  border: `1px solid ${
+                    hasIssue
+                      ? isDark
+                        ? 'rgba(245,158,11,0.45)'
+                        : 'rgba(217,119,6,0.35)'
+                      : 'var(--rb-border)'
+                  }`,
+                  background: hasIssue
+                    ? isDark
+                      ? 'rgba(217,119,6,0.14)'
+                      : 'rgba(254,243,199,0.55)'
+                    : 'var(--rb-surface-cream)',
+                  fontSize: '13.5px',
+                  lineHeight: 1.5,
+                }}
+              >
+                <div>{s.text}</div>
+                {hasIssue && (
+                  <div style={{ marginTop: '4px', fontSize: '11.5px', fontWeight: 600, color: isDark ? '#fcd34d' : '#92400e' }}>
+                    {s.passiveMatches.length > 0 && `Passive: "${s.passiveMatches.join('", "')}"`}
+                    {s.passiveMatches.length > 0 && s.weakMatches.length > 0 && ' · '}
+                    {s.weakMatches.length > 0 && `Fillers: "${s.weakMatches.join('", "')}"`}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <StudioFunnelBar
+        text={text}
+        onSendToStudio={onSendToStudio}
+        label="Rewrite into Crisp Active Voice in Studio"
+      />
+    </div>
+  );
+};
+
+export const EssayCheckerTool: React.FC<{ onSendToStudio: (t: string) => void }> = ({
+  onSendToStudio,
+}) => {
+  const [text, setText] = useState(
+    'Urban green spaces consistently lower ambient neighborhood heat while supporting local biodiversity (Patel, 2024). Consequently, municipal planners are increasingly integrating canopy corridors into transit redesigns.\n\nHowever, maintenance funding often lags behind initial tree-planting grants. Without multi-year irrigation budgets, survival rates drop sharply during dry summers [1].'
+  );
+  const score = useMemo(() => analyzeEssayStructure(text), [text]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <textarea
+        rows={8}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Paste an essay, research abstract, or thesis section to audit structure, transitions, and citations…"
+        style={{
+          width: '100%',
+          boxSizing: 'border-box',
+          padding: '14px',
+          borderRadius: '12px',
+          border: '1px solid var(--rb-border)',
+          background: 'var(--rb-surface)',
+          color: 'var(--rb-text)',
+          fontSize: '14px',
+          lineHeight: 1.6,
+          fontFamily: 'inherit',
+        }}
+      />
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '10px' }}>
+        <StatTile label="Structure Score" value={`${score.overallScore}/100`} accent="#059669" />
+        <StatTile label="Words / Paragraphs" value={`${score.wordCount} / ${score.paragraphCount}`} accent="#670626" />
+        <StatTile label="Transitions" value={score.transitionCount} accent="#2563eb" />
+        <StatTile label="Citations / DOIs" value={score.citationCount} accent="#0f766e" />
+        <StatTile label="Grade Level" value={`Gr. ${score.fleschKincaidGrade}`} accent="#7c3aed" />
+      </div>
+
+      <div
+        style={{
+          padding: '14px 16px',
+          borderRadius: '12px',
+          border: '1px solid var(--rb-border)',
+          background: 'var(--rb-surface-cream)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}
+      >
+        <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--rb-text-secondary)', textTransform: 'uppercase' }}>
+          Academic Structure Audit ({score.readabilityLabel})
+        </div>
+        {score.checks.map((item) => (
+          <div key={item.label} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+            {item.passed ? (
+              <CheckCircle2 size={17} color="#059669" style={{ marginTop: '2px', flexShrink: 0 }} />
+            ) : (
+              <AlertCircle size={17} color="#d97706" style={{ marginTop: '2px', flexShrink: 0 }} />
+            )}
+            <div>
+              <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--rb-text)' }}>
+                {item.label}
+              </div>
+              <div style={{ fontSize: '12px', color: 'var(--rb-text-secondary)' }}>{item.detail}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <StudioFunnelBar
+        text={text}
+        onSendToStudio={onSendToStudio}
+        label="Polish Academic Tone & Flow in Studio"
+      />
     </div>
   );
 };

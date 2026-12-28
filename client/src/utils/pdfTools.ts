@@ -112,3 +112,69 @@ export async function extractTextFromPdf(
     pageCount: pdf.numPages,
   };
 }
+
+async function imageFileToPngBytes(file: File): Promise<Uint8Array> {
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable');
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Failed to encode image as PNG'))), 'image/png');
+  });
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+export async function imagesToPdf(
+  files: File[],
+  pageSize: 'fit' | 'a4' = 'fit'
+): Promise<{ blob: Blob; pageCount: number }> {
+  if (files.length === 0) {
+    throw new Error('Select at least one image (PNG, JPG, WebP) to convert.');
+  }
+
+  const doc = await PDFDocument.create();
+  const A4_W = 595.28;
+  const A4_H = 841.89;
+  const MARGIN = 28;
+
+  for (const file of files) {
+    const raw = new Uint8Array(await file.arrayBuffer());
+    const lowerName = file.name.toLowerCase();
+    const isJpg = file.type === 'image/jpeg' || lowerName.endsWith('.jpg') || lowerName.endsWith('.jpeg');
+    const isPng = file.type === 'image/png' || lowerName.endsWith('.png');
+
+    const img = isJpg
+      ? await doc.embedJpg(raw)
+      : isPng
+      ? await doc.embedPng(raw)
+      : await doc.embedPng(await imageFileToPngBytes(file));
+
+    if (pageSize === 'fit') {
+      const page = doc.addPage([img.width, img.height]);
+      page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+    } else {
+      const page = doc.addPage([A4_W, A4_H]);
+      const maxW = A4_W - MARGIN * 2;
+      const maxH = A4_H - MARGIN * 2;
+      const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+      page.drawImage(img, {
+        x: (A4_W - drawW) / 2,
+        y: (A4_H - drawH) / 2,
+        width: drawW,
+        height: drawH,
+      });
+    }
+  }
+
+  const outBytes = await doc.save();
+  return {
+    blob: new Blob([new Uint8Array(outBytes)], { type: 'application/pdf' }),
+    pageCount: doc.getPageCount(),
+  };
+}

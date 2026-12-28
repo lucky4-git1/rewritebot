@@ -61,6 +61,30 @@
     <priority>0.85</priority>
   </url>
   <url>
+    <loc>https://rewritebot-client.vercel.app/tools/ai-detector</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://rewritebot-client.vercel.app/tools/passive-voice</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://rewritebot-client.vercel.app/tools/image-to-pdf</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://rewritebot-client.vercel.app/tools/essay-checker</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://rewritebot-client.vercel.app/billing</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>

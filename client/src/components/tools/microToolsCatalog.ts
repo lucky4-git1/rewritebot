@@ -1,9 +1,13 @@
 import {
   Activity,
+  AlertTriangle,
   BookMarked,
   Columns,
   FileOutput,
   FileText,
+  GraduationCap,
+  Image,
+  ScanSearch,
   Scissors,
   Sparkles,
   Type,
@@ -13,10 +17,14 @@ import {
 export type MicroToolSlug =
   | 'word-counter'
   | 'readability-checker'
+  | 'ai-detector'
+  | 'passive-voice'
   | 'pdf-merge-split'
   | 'pdf-converter'
+  | 'image-to-pdf'
   | 'document-converter'
   | 'citation-generator'
+  | 'essay-checker'
   | 'text-cleaner'
   | 'text-compare';
 
@@ -128,6 +136,54 @@ export const MICRO_TOOLS: MicroToolDef[] = [
       'Compare original and edited drafts word-by-word to inspect changed, unchanged, and restructured phrases.',
     accentColor: '#9333ea',
     Icon: Columns,
+  },
+  {
+    slug: 'ai-detector',
+    title: 'AI Content & Burstiness Detector',
+    shortTitle: 'AI Detector',
+    category: 'Writing & AI',
+    tagline: 'Check sentence burstiness, lexical diversity, and GPTZero/ZeroGPT trigger patterns locally.',
+    seoTitle: 'Free AI Content Detector & Burstiness Checker | RewriteBot',
+    seoDescription:
+      'Analyze text locally for AI cadence, sentence length burstiness, lexical diversity, and repetitive phrasing before submitting.',
+    accentColor: '#670626',
+    Icon: ScanSearch,
+  },
+  {
+    slug: 'passive-voice',
+    title: 'Passive Voice & Weak-Word Checker',
+    shortTitle: 'Passive Voice',
+    category: 'Writing & AI',
+    tagline: 'Spot passive-voice clauses, filler adverbs, and wordy phrases to sharpen clarity.',
+    seoTitle: 'Free Passive Voice & Filler Word Checker | RewriteBot',
+    seoDescription:
+      'Detect passive voice constructions, weak adverbs, and wordy transitions in your draft with instant highlighting.',
+    accentColor: '#b45309',
+    Icon: AlertTriangle,
+  },
+  {
+    slug: 'image-to-pdf',
+    title: 'Image & Screenshot to PDF Converter',
+    shortTitle: 'Image to PDF',
+    category: 'PDF & Docs',
+    tagline: 'Combine PNG, JPG, or WebP scans and screenshots into a single downloadable PDF locally.',
+    seoTitle: 'Free Image to PDF Converter (PNG, JPG, WebP to PDF) | RewriteBot',
+    seoDescription:
+      'Convert and combine PNG, JPG, and WebP images into a clean A4 or original-size PDF privately in your browser.',
+    accentColor: '#2563eb',
+    Icon: Image,
+  },
+  {
+    slug: 'essay-checker',
+    title: 'Essay & Abstract Structure Grader',
+    shortTitle: 'Essay Grader',
+    category: 'Academic & Diff',
+    tagline: 'Audit paragraph balance, academic transitions, citation density, and Flesch grade level.',
+    seoTitle: 'Free Essay & Abstract Structure Checker | RewriteBot',
+    seoDescription:
+      'Evaluate academic essays and abstracts for paragraph pacing, transition flow, citations, and readability level.',
+    accentColor: '#059669',
+    Icon: GraduationCap,
   },
 ];
 
