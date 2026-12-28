@@ -117,10 +117,10 @@ const MODES: Record<'standard' | 'academic' | 'executive' | 'creative', RewriteM
 };
 
 const WORDS_TO_ROTATE = [
-  { word: 'clarity.', color: '#6e8d4a', darkColor: '#BAD797' },
+  { word: 'clarity.', color: '#4a662b', darkColor: '#BAD797' },
   { word: 'authority.', color: '#670626', darkColor: '#e27293' },
-  { word: 'precision.', color: '#1d4ed8', darkColor: '#60a5fa' },
-  { word: 'elegance.', color: '#b45309', darkColor: '#f59e0b' },
+  { word: 'precision.', color: '#881337', darkColor: '#fb7185' },
+  { word: 'elegance.', color: '#9a4d12', darkColor: '#f3b868' },
 ];
 
 export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) => {
@@ -129,12 +129,21 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
   const [currentMode, setCurrentMode] = useState<'standard' | 'academic' | 'executive' | 'creative'>('standard');
   const [copied, setCopied] = useState<boolean>(false);
   const [hoveredSynonym, setHoveredSynonym] = useState<string[] | null>(null);
+  const [pinnedSynonym, setPinnedSynonym] = useState<string[] | null>(null);
   const [assetError, setAssetError] = useState<boolean>(false);
-
-  const prefersReducedMotion =
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() =>
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setPrefersReducedMotion(mq.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
 
   const activeModeData = MODES[currentMode];
   const fullOutputText = useMemo(
@@ -158,15 +167,18 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
   };
 
   useEffect(() => {
+    if (prefersReducedMotion) return;
     const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setActiveWordIdx((prev) => (prev + 1) % WORDS_TO_ROTATE.length);
     }, 2800);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [prefersReducedMotion]);
 
   useEffect(() => {
     clearAllTimers();
     setHoveredSynonym(null);
+    setPinnedSynonym(null);
 
     if (prefersReducedMotion) {
       setPaperRaised(true);
@@ -220,15 +232,12 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
 
   const activeWord = WORDS_TO_ROTATE[activeWordIdx];
   const typingProgress = fullOutputText.length > 0 ? Math.min(1, typedCount / fullOutputText.length) : 1;
-  const isTyping = !prefersReducedMotion && typedCount < fullOutputText.length;
 
   const sheetTranslateY = prefersReducedMotion
     ? 0
     : !paperRaised
       ? 104
       : Math.max(0, Math.round(14 * (1 - typingProgress)));
-
-  const deckBounceY = isTyping && typedCount % 2 === 1 ? 0.8 : 0;
 
   const visibleTokens = useMemo(() => {
     let remaining = typedCount;
@@ -330,6 +339,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
             }}
           >
             <button
+              type="button"
               onClick={() => navigate('/app')}
               className="hero-cta-btn-primary"
               style={{
@@ -463,6 +473,8 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                 return (
                   <button
                     key={modeId}
+                    type="button"
+                    aria-pressed={isActive}
                     onClick={() => handleModeSwitch(modeId)}
                     style={{
                       padding: '4px 8px',
@@ -473,7 +485,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                       cursor: 'pointer',
                       background: isActive ? (isDark ? '#380d19' : '#670626') : 'transparent',
                       color: isActive ? '#FAF6EF' : 'var(--rb-text-secondary)',
-                      transition: 'all 0.15s ease',
+                      transition: 'background-color 0.15s ease, color 0.15s ease',
                     }}
                   >
                     {MODES[modeId].label}
@@ -483,6 +495,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
             </div>
 
             <button
+              type="button"
               onClick={handleReplay}
               title="Replay typing animation"
               style={{
@@ -506,30 +519,29 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
 
           {!assetError ? (
             <div className="typewriter-stage-shell">
-              <div
-                className="typewriter-deck"
-                style={{
-                  transform: `translateY(${deckBounceY}px)`,
-                  transition: 'transform 60ms linear',
-                }}
-              >
+              <div className="typewriter-deck">
                 {/* Layer 1: Full Typewriter */}
-                <img
-                  src="/hero-typewriter.png"
-                  alt="RewriteBot cherry typewriter"
-                  onError={() => setAssetError(true)}
-                  style={{
-                    position: 'relative',
-                    zIndex: 1,
-                    width: '100%',
-                    height: '100%',
-                    display: 'block',
-                    objectFit: 'contain',
-                    filter: isDark
-                      ? 'drop-shadow(0 20px 30px rgba(0, 0, 0, 0.65))'
-                      : 'drop-shadow(0 18px 28px rgba(37, 31, 32, 0.22))',
-                  }}
-                />
+                <picture style={{ position: 'relative', zIndex: 1, width: '100%', height: '100%', display: 'block' }}>
+                  <source srcSet="/hero-typewriter.webp" type="image/webp" />
+                  <img
+                    src="/hero-typewriter.png"
+                    alt="RewriteBot cherry typewriter"
+                    width={674}
+                    height={558}
+                    fetchPriority="high"
+                    decoding="async"
+                    onError={() => setAssetError(true)}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      display: 'block',
+                      objectFit: 'contain',
+                      filter: isDark
+                        ? 'drop-shadow(0 20px 30px rgba(0, 0, 0, 0.65))'
+                        : 'drop-shadow(0 18px 28px rgba(37, 31, 32, 0.22))',
+                    }}
+                  />
+                </picture>
 
                 {/* Layer 2: Animated Rising Cream Paper Sheet */}
                 <div className="typewriter-paper-slot">
@@ -557,7 +569,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                       }}
                     >
                       <span>{activeModeData.label}</span>
-                      <span style={{ color: '#059669' }}>
+                      <span style={{ color: '#047857' }}>
                         {activeModeData.meaningScore}% Preserved
                       </span>
                     </div>
@@ -605,19 +617,26 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                           );
                         }
                         if (token.type === 'changed') {
+                          const isSelected = pinnedSynonym === token.synonyms;
                           return (
                             <span
                               key={idx}
                               style={{
-                                background: 'rgba(103, 6, 38, 0.09)',
+                                background: isSelected ? 'rgba(103, 6, 38, 0.18)' : 'rgba(103, 6, 38, 0.09)',
                                 color: '#670626',
                                 padding: '0 2px',
                                 borderRadius: '3px',
                                 fontWeight: 600,
                                 cursor: token.synonyms ? 'pointer' : 'default',
+                                textDecoration: token.synonyms ? 'underline dotted rgba(103, 6, 38, 0.38)' : 'none',
+                                textUnderlineOffset: '2px',
                               }}
                               onMouseEnter={() => token.synonyms && setHoveredSynonym(token.synonyms)}
                               onMouseLeave={() => setHoveredSynonym(null)}
+                              onClick={() =>
+                                token.synonyms &&
+                                setPinnedSynonym((prev) => (prev === token.synonyms ? null : token.synonyms || null))
+                              }
                               title={
                                 token.synonyms
                                   ? `Synonyms: ${token.synonyms.join(', ')}`
@@ -646,21 +665,22 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                         flexWrap: 'wrap',
                       }}
                     >
-                      <span style={{ fontSize: '9.5px', color: '#6b6260', fontWeight: 500 }}>
-                        {hoveredSynonym
-                          ? hoveredSynonym.join(' • ')
+                      <span style={{ fontSize: '9.5px', color: '#5a5052', fontWeight: 500 }}>
+                        {hoveredSynonym || pinnedSynonym
+                          ? `Synonyms: ${(hoveredSynonym || pinnedSynonym)!.join(' • ')}`
                           : activeModeData.readabilityShift}
                       </span>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                         <button
+                          type="button"
                           onClick={handleCopy}
                           style={{
                             background: '#ffffff',
                             border: '1px solid #d7cdbb',
                             borderRadius: '5px',
                             padding: '2px 7px',
-                            color: copied ? '#059669' : '#251f20',
+                            color: copied ? '#047857' : '#251f20',
                             cursor: 'pointer',
                             fontSize: '10px',
                             fontWeight: 600,
@@ -674,6 +694,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                         </button>
 
                         <button
+                          type="button"
                           onClick={() => navigate('/app')}
                           style={{
                             background: '#670626',
@@ -698,9 +719,7 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                 </div>
 
                 {/* Layer 3: Platen Bail Bar Foreground Mask */}
-                <img
-                  src="/hero-typewriter-front.png"
-                  alt=""
+                <picture
                   aria-hidden="true"
                   style={{
                     position: 'absolute',
@@ -709,10 +728,27 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                     width: '100%',
                     height: '100%',
                     display: 'block',
-                    objectFit: 'contain',
                     pointerEvents: 'none',
                   }}
-                />
+                >
+                  <source srcSet="/hero-typewriter-front.webp" type="image/webp" />
+                  <img
+                    src="/hero-typewriter-front.png"
+                    alt=""
+                    aria-hidden="true"
+                    width={674}
+                    height={558}
+                    fetchPriority="high"
+                    decoding="async"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      display: 'block',
+                      objectFit: 'contain',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                </picture>
               </div>
             </div>
           ) : (

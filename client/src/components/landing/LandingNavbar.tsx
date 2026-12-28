@@ -24,6 +24,15 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ isDark = false }) 
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   return (
     <header
       style={{
@@ -33,16 +42,17 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ isDark = false }) 
         width: '100%',
         boxSizing: 'border-box',
         overflowX: 'clip',
-        transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-        padding: isScrolled ? '10px 16px' : '14px 18px',
+        transition: 'background-color 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease',
+        padding: '12px 18px',
         background: isScrolled
           ? isDark
-            ? 'rgba(23, 19, 20, 0.88)'
-            : 'rgba(247, 243, 235, 0.88)'
+            ? 'rgba(23, 19, 20, 0.9)'
+            : 'rgba(247, 243, 235, 0.9)'
           : 'transparent',
         backdropFilter: isScrolled ? 'blur(16px)' : 'none',
         WebkitBackdropFilter: isScrolled ? 'blur(16px)' : 'none',
         borderBottom: isScrolled ? '1px solid var(--rb-border)' : '1px solid transparent',
+        boxShadow: isScrolled ? '0 4px 20px rgba(37, 31, 32, 0.06)' : 'none',
       }}
     >
       <div
@@ -183,8 +193,10 @@ export const LandingNavbar: React.FC<LandingNavbarProps> = ({ isDark = false }) 
 
           {/* Mobile Menu Toggle Button */}
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="show-on-mobile"
+            aria-expanded={mobileMenuOpen}
             style={{
               display: 'none',
               alignItems: 'center',

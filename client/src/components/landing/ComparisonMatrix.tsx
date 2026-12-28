@@ -141,6 +141,8 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ isDark = fal
             return (
               <button
                 key={category}
+                type="button"
+                aria-pressed={active}
                 onClick={() => setSelectedCategory(category)}
                 style={{
                   padding: '6px 14px',
@@ -155,7 +157,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ isDark = fal
                       : 'var(--rb-primary)'
                     : 'transparent',
                   color: active ? (isDark ? '#171314' : '#ffffff') : 'var(--rb-text-secondary)',
-                  transition: 'all 0.15s ease',
+                  transition: 'background-color 0.15s ease, color 0.15s ease',
                 }}
               >
                 {category}
@@ -222,68 +224,70 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ isDark = fal
         </div>
 
         {/* Rows */}
-        {visibleRows.map((row, idx) => {
-          const isHovered = hoveredIdx === idx;
-          return (
-            <div
-              key={row.feature}
-              onMouseEnter={() => setHoveredIdx(idx)}
-              onMouseLeave={() => setHoveredIdx(null)}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(240px, 2fr) minmax(180px, 1.3fr) minmax(220px, 1.7fr)',
-                borderBottom: idx < visibleRows.length - 1 ? '1px solid var(--rb-border-light)' : 'none',
-                background: isHovered
-                  ? isDark
-                    ? 'rgba(255, 255, 255, 0.02)'
-                    : 'rgba(103, 6, 38, 0.02)'
-                  : 'transparent',
-                transition: 'background 0.15s ease',
-              }}
-            >
-              <div style={{ padding: '16px 20px' }}>
-                <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--rb-text)' }}>
-                  {row.feature}
-                </div>
-                <div style={{ fontSize: '12.5px', color: 'var(--rb-text-muted)', marginTop: '3px', lineHeight: 1.45 }}>
-                  {row.description}
-                </div>
-              </div>
-
+        <div key={selectedCategory} className="stage-swap-in">
+          {visibleRows.map((row, idx) => {
+            const isHovered = hoveredIdx === idx;
+            return (
               <div
+                key={row.feature}
+                onMouseEnter={() => setHoveredIdx(idx)}
+                onMouseLeave={() => setHoveredIdx(null)}
                 style={{
-                  padding: '16px 20px',
-                  borderLeft: '1px solid var(--rb-border-light)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  color: 'var(--rb-text-secondary)',
-                  fontSize: '13px',
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(240px, 2fr) minmax(180px, 1.3fr) minmax(220px, 1.7fr)',
+                  borderBottom: idx < visibleRows.length - 1 ? '1px solid var(--rb-border-light)' : 'none',
+                  background: isHovered
+                    ? isDark
+                      ? 'rgba(255, 255, 255, 0.02)'
+                      : 'rgba(103, 6, 38, 0.02)'
+                    : 'transparent',
+                  transition: 'background 0.15s ease',
                 }}
               >
-                <X size={14} color="#b91c1c" style={{ flexShrink: 0 }} />
-                <span>{row.traditional}</span>
-              </div>
+                <div style={{ padding: '16px 20px' }}>
+                  <div style={{ fontWeight: 600, fontSize: '14px', color: 'var(--rb-text)' }}>
+                    {row.feature}
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: 'var(--rb-text-muted)', marginTop: '3px', lineHeight: 1.45 }}>
+                    {row.description}
+                  </div>
+                </div>
 
-              <div
-                style={{
-                  padding: '16px 20px',
-                  borderLeft: '1px solid var(--rb-border-light)',
-                  background: isDark ? 'rgba(186, 215, 151, 0.05)' : 'rgba(103, 6, 38, 0.025)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  color: isDark ? '#BAD797' : '#14532d',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                }}
-              >
-                <Check size={15} color={isDark ? '#BAD797' : '#15803d'} style={{ flexShrink: 0 }} />
-                <span>{row.rewriteBot}</span>
+                <div
+                  style={{
+                    padding: '16px 20px',
+                    borderLeft: '1px solid var(--rb-border-light)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    color: 'var(--rb-text-secondary)',
+                    fontSize: '13px',
+                  }}
+                >
+                  <X size={14} color="#b91c1c" style={{ flexShrink: 0 }} />
+                  <span>{row.traditional}</span>
+                </div>
+
+                <div
+                  style={{
+                    padding: '16px 20px',
+                    borderLeft: '1px solid var(--rb-border-light)',
+                    background: isDark ? 'rgba(186, 215, 151, 0.05)' : 'rgba(103, 6, 38, 0.025)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    color: isDark ? '#BAD797' : '#14532d',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                  }}
+                >
+                  <Check size={15} color={isDark ? '#BAD797' : '#15803d'} style={{ flexShrink: 0 }} />
+                  <span>{row.rewriteBot}</span>
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
       {/* Mobile Cards */}

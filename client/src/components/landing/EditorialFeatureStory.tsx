@@ -86,7 +86,7 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
         {/* Left: Editorial Statement */}
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-            <span style={{ fontSize: '14px', fontWeight: 700, color: '#BAD797', fontFamily: 'monospace' }}>01</span>
+            <span style={{ fontSize: '14px', fontWeight: 700, color: isDark ? '#BAD797' : '#670626', fontFamily: 'monospace' }}>01</span>
             <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--rb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
               SYNTAX ARCHITECTURE
             </span>
@@ -209,36 +209,38 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px', color: 'var(--rb-text-muted)', flexWrap: 'wrap', gap: '8px' }}>
             <span>Shift: {syntaxInverted ? 'Dependent causal clause elevated to sentence head' : 'Trailing subordinate conjunction clause'}</span>
-            <span style={{ fontWeight: 600, color: '#BAD797' }}>{syntaxInverted ? '✦ Active Voice' : 'Standard Voice'}</span>
+            <span style={{ fontWeight: 600, color: syntaxInverted ? (isDark ? '#BAD797' : '#15803d') : 'var(--rb-text-secondary)' }}>
+              {syntaxInverted ? '✦ Active Voice' : 'Standard Voice'}
+            </span>
           </div>
         </div>
       </div>
 
       {/* FEATURE 2: GLOSSARY CONTROL (TERMS GUARANTEED UNTOUCHED) */}
       <div
-        className="editorial-story-grid"
+        className="editorial-story-grid editorial-story-grid-swap"
         style={{
           borderTop: '1px solid var(--rb-border)',
           paddingTop: '32px',
           paddingBottom: '36px',
         }}
       >
-        {/* Left: Interactive Terminology Lock Workspace */}
+        {/* Interactive Terminology Lock Workspace */}
         <div
+          className="editorial-story-card"
           style={{
             padding: 'clamp(18px, 4vw, 28px)',
             borderRadius: '12px',
             background: 'var(--rb-surface)',
             border: '1px solid var(--rb-border)',
             boxShadow: 'var(--rb-shadow-sm)',
-            order: 2,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '6px' }}>
             <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--rb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
               Locked Glossary Registry
             </span>
-            <span style={{ fontSize: '11px', color: '#059669', fontWeight: 600 }}>Zero Drift Enforced</span>
+            <span style={{ fontSize: '11px', color: isDark ? '#BAD797' : '#047857', fontWeight: 600 }}>Zero Drift Enforced</span>
           </div>
 
           {/* Active Tags */}
@@ -262,6 +264,7 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
                 <Lock size={10} />
                 <span>{term}</span>
                 <button
+                  type="button"
                   onClick={() => handleRemoveTerm(term)}
                   style={{
                     background: 'transparent',
@@ -272,6 +275,7 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
                     display: 'flex',
                     alignItems: 'center',
                   }}
+                  aria-label={`Remove lock for ${term}`}
                   title="Remove lock"
                 >
                   <X size={12} />
@@ -320,7 +324,7 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
             </button>
           </form>
 
-          {/* Demonstration Preview */}
+          {/* Dynamic Demonstration Preview */}
           <div
             className="font-serif"
             style={{
@@ -333,14 +337,29 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
               color: 'var(--rb-text)',
             }}
           >
-            "Using <strong style={{ color: isDark ? '#f48fb1' : '#670626' }}>CRISPR-Cas9</strong> and <strong style={{ color: isDark ? '#f48fb1' : '#670626' }}>TensorFlow</strong>, the genomic pipeline observed statutory adherence under <strong style={{ color: isDark ? '#f48fb1' : '#670626' }}>Section 404</strong>."
+            {frozenTerms.length === 0 ? (
+              <span style={{ color: 'var(--rb-text-muted)', fontStyle: 'italic' }}>
+                Add a term above to preview cryptographic glossary isolation in real time.
+              </span>
+            ) : (
+              <span>
+                “While paraphrasing surrounding syntax, RewriteBot preserves{' '}
+                {frozenTerms.map((term, idx) => (
+                  <React.Fragment key={term}>
+                    {idx > 0 && idx === frozenTerms.length - 1 ? ' and ' : idx > 0 ? ', ' : ''}
+                    <strong style={{ color: isDark ? '#f48fb1' : '#670626' }}>{term}</strong>
+                  </React.Fragment>
+                ))}{' '}
+                verbatim across all output modes.”
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Right: Editorial Statement */}
-        <div style={{ order: 1 }}>
+        {/* Editorial Statement */}
+        <div className="editorial-story-copy">
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-            <span style={{ fontSize: '14px', fontWeight: 700, color: '#BAD797', fontFamily: 'monospace' }}>02</span>
+            <span style={{ fontSize: '14px', fontWeight: 700, color: isDark ? '#BAD797' : '#670626', fontFamily: 'monospace' }}>02</span>
             <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--rb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
               TERMINOLOGY INTEGRITY
             </span>
@@ -360,7 +379,7 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
           <p style={{ fontSize: '15.5px', lineHeight: 1.65, color: 'var(--rb-text-secondary)', margin: '0 0 20px' }}>
             Never let a model mutate proprietary formulas, statutory citations, medical nomenclature, or trademark names. RewriteBot injects strict boundary constraints so locked terms stay 100% verbatim.
           </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#059669', fontSize: '13px', fontWeight: 600 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: isDark ? '#BAD797' : '#047857', fontSize: '13px', fontWeight: 600 }}>
             <CheckCircle2 size={16} />
             <span>Cryptographic boundary isolation across all supported LLMs</span>
           </div>
@@ -379,7 +398,7 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
         {/* Left: Editorial Statement */}
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-            <span style={{ fontSize: '14px', fontWeight: 700, color: '#BAD797', fontFamily: 'monospace' }}>03</span>
+            <span style={{ fontSize: '14px', fontWeight: 700, color: isDark ? '#BAD797' : '#670626', fontFamily: 'monospace' }}>03</span>
             <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--rb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
               REGISTER & TONALITY
             </span>
@@ -404,6 +423,8 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
             {(['standard', 'academic', 'creative'] as const).map((mode) => (
               <button
                 key={mode}
+                type="button"
+                aria-pressed={activeMode === mode}
                 onClick={() => setActiveMode(mode)}
                 style={{
                   padding: '6px 14px',
@@ -415,7 +436,7 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
                   fontSize: '12px',
                   textTransform: 'capitalize',
                   cursor: 'pointer',
-                  transition: 'all 0.15s ease',
+                  transition: 'background-color 0.15s ease, color 0.15s ease',
                 }}
               >
                 {mode}
@@ -438,13 +459,14 @@ export const EditorialFeatureStory: React.FC<EditorialFeatureStoryProps> = ({ is
             <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--rb-text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
               Base Thought: "The study proves the first idea was right."
             </span>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#BAD797', textTransform: 'uppercase' }}>
+            <span style={{ fontSize: '11px', fontWeight: 700, color: isDark ? '#BAD797' : '#670626', textTransform: 'uppercase' }}>
               {activeMode} Output
             </span>
           </div>
 
           <div
-            className="font-serif"
+            key={activeMode}
+            className="font-serif stage-swap-in"
             style={{
               fontSize: '18px',
               lineHeight: 1.7,

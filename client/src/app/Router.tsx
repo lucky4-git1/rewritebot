@@ -1,10 +1,28 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { Landing } from '../pages/Landing';
-import { Login } from '../pages/Login';
-import { Register } from '../pages/Register';
-import { Home } from '../pages/Home';
-import { Providers } from '../pages/Providers';
+
+const Login = lazy(() => import('../pages/Login').then((m) => ({ default: m.Login })));
+const Register = lazy(() => import('../pages/Register').then((m) => ({ default: m.Register })));
+const Home = lazy(() => import('../pages/Home').then((m) => ({ default: m.Home })));
+const Providers = lazy(() => import('../pages/Providers').then((m) => ({ default: m.Providers })));
+
+function RouteFallback() {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '100vh',
+        background: 'var(--rb-background)',
+      }}
+    >
+      <span className="spinner" style={{ width: '28px', height: '28px', borderWidth: '3px' }} />
+    </div>
+  );
+}
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -42,64 +60,66 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 
 export function AppRouter() {
   return (
-    <Routes>
-      {/* Public Landing Page */}
-      <Route path="/" element={<Landing />} />
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        {/* Public Landing Page */}
+        <Route path="/" element={<Landing />} />
 
-      {/* Auth routes */}
-      <Route
-        path="/login"
-        element={
-          <PublicRoute>
-            <Login />
-          </PublicRoute>
-        }
-      />
-      <Route
-        path="/register"
-        element={
-          <PublicRoute>
-            <Register />
-          </PublicRoute>
-        }
-      />
+        {/* Auth routes */}
+        <Route
+          path="/login"
+          element={
+            <PublicRoute>
+              <Login />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <PublicRoute>
+              <Register />
+            </PublicRoute>
+          }
+        />
 
-      {/* Protected Workspace / Studio routes */}
-      <Route
-        path="/app"
-        element={
-          <PrivateRoute>
-            <Home />
-          </PrivateRoute>
-        }
-      />
-      <Route
-        path="/app/*"
-        element={
-          <PrivateRoute>
-            <Home />
-          </PrivateRoute>
-        }
-      />
-      <Route
-        path="/studio"
-        element={
-          <PrivateRoute>
-            <Home />
-          </PrivateRoute>
-        }
-      />
-      <Route
-        path="/providers"
-        element={
-          <PrivateRoute>
-            <Providers />
-          </PrivateRoute>
-        }
-      />
+        {/* Protected Workspace / Studio routes */}
+        <Route
+          path="/app"
+          element={
+            <PrivateRoute>
+              <Home />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/app/*"
+          element={
+            <PrivateRoute>
+              <Home />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/studio"
+          element={
+            <PrivateRoute>
+              <Home />
+            </PrivateRoute>
+          }
+        />
+        <Route
+          path="/providers"
+          element={
+            <PrivateRoute>
+              <Providers />
+            </PrivateRoute>
+          }
+        />
 
-      {/* Catch all - redirect to landing */}
-      <Route path="*" element={<Navigate to="/" />} />
-    </Routes>
+        {/* Catch all - redirect to landing */}
+        <Route path="*" element={<Navigate to="/" />} />
+      </Routes>
+    </Suspense>
   );
 }

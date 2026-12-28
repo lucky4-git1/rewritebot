@@ -1803,4 +1803,85 @@ a:hover svg.lucide-arrow-up-right {
   .typewriter-paper-sheet {
     transition: none;
   }
+  .faq-panel,
+  .stage-swap-in {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Landing Anchor Offset Under Sticky Header */
+#engine,
+#compare,
+#features,
+#faq {
+  scroll-margin-top: 84px;
+}
+
+/* Alternating Feature Story Grid (Copy First on Mobile, Alternating Card Left on Desktop) */
+.editorial-story-grid-swap .editorial-story-copy {
+  order: 1;
+}
+
+.editorial-story-grid-swap .editorial-story-card {
+  order: 2;
+}
+
+@media (min-width: 900px) {
+  .editorial-story-grid-swap .editorial-story-card {
+    order: 1;
+  }
+  .editorial-story-grid-swap .editorial-story-copy {
+    order: 2;
+  }
+}
+
+/* Smooth CSS Grid FAQ Accordion */
+.faq-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+}
+
+.faq-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.faq-panel-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.faq-trigger {
+  transition: color 0.15s ease;
+}
+
+.faq-trigger:hover {
+  color: var(--rb-primary) !important;
+}
+
+/* Subtle Stage / Mode Content Swap Animation */
+@keyframes stageSwapIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stage-swap-in {
+  animation: stageSwapIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Accessible Focus Rings */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--rb-primary);
+  outline-offset: 2px;
 }

@@ -44,11 +44,17 @@ export const LandingFooter: React.FC<LandingFooterProps> = () => {
       brand="RewriteBot"
       brandSlot={
         <Link className="vfoot-brand" to="/" aria-label="RewriteBot home">
-          <img
-            src="/logo-icon-dark.png"
-            alt=""
-            style={{ width: '24px', height: '24px', objectFit: 'contain', display: 'block' }}
-          />
+          <picture>
+            <source srcSet="/logo-icon-dark.webp" type="image/webp" />
+            <img
+              src="/logo-icon-dark.png"
+              alt=""
+              width={24}
+              height={24}
+              decoding="async"
+              style={{ width: '24px', height: '24px', objectFit: 'contain', display: 'block' }}
+            />
+          </picture>
           <span>REWRITEBOT</span>
         </Link>
       }

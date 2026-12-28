@@ -23,7 +23,9 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   const isDark = useThemeStore((state) => state.isDark);
 
   const fullLogoSrc = isDark ? '/logo-dark.png' : '/logo-light.png';
+  const fullLogoWebp = isDark ? '/logo-dark.webp' : '/logo-light.webp';
   const iconLogoSrc = isDark ? '/logo-icon-dark.png' : '/logo-icon.png';
+  const iconLogoWebp = isDark ? '/logo-icon-dark.webp' : '/logo-icon.webp';
 
   const handleClick = (e: React.MouseEvent) => {
     if (clickable) {
@@ -48,16 +50,22 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         }}
         title="RewriteBot"
       >
-        <img
-          src={iconLogoSrc}
-          alt="RewriteBot Emblem"
-          style={{
-            height: typeof height === 'number' ? `${height}px` : height,
-            width: typeof height === 'number' ? `${height}px` : height,
-            objectFit: 'contain',
-            display: 'block',
-          }}
-        />
+        <picture>
+          <source srcSet={iconLogoWebp} type="image/webp" />
+          <img
+            src={iconLogoSrc}
+            alt="RewriteBot Emblem"
+            decoding="async"
+            width={typeof height === 'number' ? height : undefined}
+            height={typeof height === 'number' ? height : undefined}
+            style={{
+              height: typeof height === 'number' ? `${height}px` : height,
+              width: typeof height === 'number' ? `${height}px` : height,
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
+        </picture>
       </div>
     );
   }
@@ -75,17 +83,21 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         }}
         title="RewriteBot - Say it better, instantly."
       >
-        <img
-          src={fullLogoSrc}
-          alt="RewriteBot - Say it better, instantly."
-          style={{
-            height: typeof height === 'number' ? `${height}px` : height,
-            width: 'auto',
-            maxWidth: '100%',
-            objectFit: 'contain',
-            display: 'block',
-          }}
-        />
+        <picture>
+          <source srcSet={fullLogoWebp} type="image/webp" />
+          <img
+            src={fullLogoSrc}
+            alt="RewriteBot - Say it better, instantly."
+            decoding="async"
+            style={{
+              height: typeof height === 'number' ? `${height}px` : height,
+              width: 'auto',
+              maxWidth: '100%',
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
+        </picture>
       </div>
     );
   }
@@ -104,30 +116,38 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       title="RewriteBot - Say it better, instantly."
     >
       {/* Desktop & Tablet: Full Brand Lockup */}
-      <img
-        src={fullLogoSrc}
-        alt="RewriteBot"
-        className="hide-on-mobile"
-        style={{
-          height: typeof height === 'number' ? `${height}px` : height,
-          width: 'auto',
-          maxWidth: '220px',
-          objectFit: 'contain',
-          display: 'block',
-        }}
-      />
+      <picture className="hide-on-mobile" style={{ display: 'block' }}>
+        <source srcSet={fullLogoWebp} type="image/webp" />
+        <img
+          src={fullLogoSrc}
+          alt="RewriteBot"
+          decoding="async"
+          style={{
+            height: typeof height === 'number' ? `${height}px` : height,
+            width: 'auto',
+            maxWidth: '220px',
+            objectFit: 'contain',
+            display: 'block',
+          }}
+        />
+      </picture>
       {/* Mobile: Space-Efficient Circular Arrow 'R' Icon */}
-      <img
-        src={iconLogoSrc}
-        alt="RewriteBot"
-        className="show-on-mobile"
-        style={{
-          height: typeof height === 'number' ? `${Math.min(Number(height) || 34, 34)}px` : height,
-          width: typeof height === 'number' ? `${Math.min(Number(height) || 34, 34)}px` : height,
-          objectFit: 'contain',
-          display: 'none',
-        }}
-      />
+      <picture className="show-on-mobile" style={{ display: 'none' }}>
+        <source srcSet={iconLogoWebp} type="image/webp" />
+        <img
+          src={iconLogoSrc}
+          alt="RewriteBot"
+          decoding="async"
+          width={typeof height === 'number' ? Math.min(Number(height) || 34, 34) : undefined}
+          height={typeof height === 'number' ? Math.min(Number(height) || 34, 34) : undefined}
+          style={{
+            height: typeof height === 'number' ? `${Math.min(Number(height) || 34, 34)}px` : height,
+            width: typeof height === 'number' ? `${Math.min(Number(height) || 34, 34)}px` : height,
+            objectFit: 'contain',
+            display: 'block',
+          }}
+        />
+      </picture>
     </div>
   );
 };
