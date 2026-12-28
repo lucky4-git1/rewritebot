@@ -3,7 +3,7 @@ import { ThemeToggle } from '../components/ThemeToggle';
 import { NotificationBell } from '../components/notifications/NotificationBell';
 import { StudioSidebar } from '../components/studio/StudioSidebar';
 import { CoWriterDrawer } from '../components/studio/CoWriterDrawer';
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { analyzeTextHeatmap, type SentenceHeatmapItem } from '@rewritebot/shared';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
@@ -46,6 +46,9 @@ import {
   AlignLeft,
   CreditCard,
   Activity,
+  Maximize2,
+  Minimize2,
+  Minus,
 } from 'lucide-react';
 import { toolsService, PlagiarismCheckResponse, GrammarCheckResponse } from '../services/tools.service';
 import { paraphraseService } from '../services/paraphrase.service';
@@ -91,6 +94,128 @@ export function Home() {
   const [heatmapAlternatives, setHeatmapAlternatives] = useState<string[]>([]);
   const [isLoadingHeatmapFix, setIsLoadingHeatmapFix] = useState(false);
   const [showCoWriter, setShowCoWriter] = useState(false);
+  const [panelWeights, setPanelWeights] = useState<{ input: number; output: number; cowriter: number }>({
+    input: 36,
+    output: 36,
+    cowriter: 28,
+  });
+  const [minimizedPanels, setMinimizedPanels] = useState<{
+    input: boolean;
+    output: boolean;
+    cowriter: boolean;
+  }>({
+    input: false,
+    output: false,
+    cowriter: false,
+  });
+  const [draggingSplit, setDraggingSplit] = useState<'io' | 'oc' | null>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+
+  type WorkspacePanelId = 'input' | 'output' | 'cowriter';
+  const activePanels: WorkspacePanelId[] = showCoWriter
+    ? ['input', 'output', 'cowriter']
+    : ['input', 'output'];
+
+  const isPanelExpanded = (panel: WorkspacePanelId) =>
+    !minimizedPanels[panel] &&
+    activePanels.every((p) => p === panel || minimizedPanels[p]);
+
+  const toggleMinimizePanel = (panel: WorkspacePanelId) => {
+    setMinimizedPanels((prev) => {
+      const next = { ...prev, [panel]: !prev[panel] };
+      const openCount = activePanels.filter((p) => !next[p]).length;
+      if (openCount === 0) return prev;
+      return next;
+    });
+  };
+
+  const toggleExpandPanel = (panel: WorkspacePanelId) => {
+    if (isPanelExpanded(panel)) {
+      setMinimizedPanels({ input: false, output: false, cowriter: false });
+      return;
+    }
+    setMinimizedPanels({
+      input: panel !== 'input',
+      output: panel !== 'output',
+      cowriter: panel !== 'cowriter',
+    });
+  };
+
+  const resetPanelWeights = () => {
+    setPanelWeights({ input: 36, output: 36, cowriter: 28 });
+  };
+
+  const closeCoWriter = () => {
+    setShowCoWriter(false);
+    setMinimizedPanels((prev) => {
+      if (prev.input && prev.output) {
+        return { input: false, output: false, cowriter: false };
+      }
+      return { ...prev, cowriter: false };
+    });
+  };
+
+  const toggleCoWriter = () => {
+    if (showCoWriter) {
+      closeCoWriter();
+    } else {
+      setMinimizedPanels((prev) => ({ ...prev, cowriter: false }));
+      setShowCoWriter(true);
+    }
+  };
+
+  const startSplitDrag = (
+    leftPanel: WorkspacePanelId,
+    rightPanel: WorkspacePanelId,
+    splitId: 'io' | 'oc',
+    e: ReactPointerEvent<HTMLDivElement>
+  ) => {
+    if (e.button !== 0 || !workspaceRef.current) return;
+    e.preventDefault();
+    const containerWidth = workspaceRef.current.getBoundingClientRect().width;
+    const minRailCount = activePanels.filter((p) => minimizedPanels[p]).length;
+    const splitterCount = [
+      !minimizedPanels.input && (!minimizedPanels.output || (showCoWriter && !minimizedPanels.cowriter)),
+      showCoWriter && !minimizedPanels.output && !minimizedPanels.cowriter,
+    ].filter(Boolean).length;
+    const availableWidth = Math.max(300, containerWidth - minRailCount * 42 - splitterCount * 6);
+
+    const visibleWeights = activePanels
+      .filter((p) => !minimizedPanels[p])
+      .reduce((acc, p) => acc + panelWeights[p], 0);
+    const totalVisibleWeight = visibleWeights > 0 ? visibleWeights : 100;
+
+    const startX = e.clientX;
+    const startLeft = panelWeights[leftPanel];
+    const startRight = panelWeights[rightPanel];
+    const pairSum = startLeft + startRight;
+    const minWeight = Math.min(pairSum * 0.4, totalVisibleWeight * 0.16);
+
+    setDraggingSplit(splitId);
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const deltaWeight = (dx / availableWidth) * totalVisibleWeight;
+      const nextLeft = Math.max(minWeight, Math.min(pairSum - minWeight, startLeft + deltaWeight));
+      const nextRight = pairSum - nextLeft;
+      setPanelWeights((prev) => ({
+        ...prev,
+        [leftPanel]: Number(nextLeft.toFixed(2)),
+        [rightPanel]: Number(nextRight.toFixed(2)),
+      }));
+    };
+
+    const onUp = () => {
+      setDraggingSplit(null);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
   const [mobileTab, setMobileTab] = useState<'input' | 'output'>('input');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedTokenIndex, setSelectedTokenIndex] = useState<number | null>(null);
@@ -1789,7 +1914,7 @@ export function Home() {
             setSelectedHeatmapSentence(null);
           }}
           coWriterOpen={showCoWriter}
-          onToggleCoWriter={() => setShowCoWriter((v) => !v)}
+          onToggleCoWriter={toggleCoWriter}
           onNavigateTool={(path) => navigate(path)}
           isDark={isDark}
         />
@@ -1862,7 +1987,7 @@ export function Home() {
 
         <button
           className={`suite-tab ${showCoWriter ? 'active' : ''}`}
-          onClick={() => setShowCoWriter((v) => !v)}
+          onClick={toggleCoWriter}
         >
           <Sparkles size={14} color="#7c3aed" />
           <span>Co-Writer</span>
@@ -2494,11 +2619,86 @@ export function Home() {
         </button>
       </div>
 
-      {/* Editor Dual-Pane Workspace */}
-      <div style={{ flex: 1, display: 'flex', position: 'relative', overflow: 'hidden', minHeight: 0 }}>
+      {/* Editor Multi-Pane Workspace */}
+      <div
+        ref={workspaceRef}
+        style={
+          {
+            flex: 1,
+            display: 'flex',
+            position: 'relative',
+            overflow: 'hidden',
+            minHeight: 0,
+            userSelect: draggingSplit ? 'none' : undefined,
+            cursor: draggingSplit ? 'col-resize' : undefined,
+            '--pane-input-grow': panelWeights.input,
+            '--pane-output-grow': panelWeights.output,
+            '--pane-cowriter-grow': panelWeights.cowriter,
+          } as CSSProperties
+        }
+      >
+        {minimizedPanels.input && (
+          <div
+            className="hide-on-mobile workspace-pane-minimized"
+            onClick={() => toggleMinimizePanel('input')}
+            title="Restore Input panel"
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleMinimizePanel('input');
+              }
+            }}
+            style={{
+              borderRight: '1px solid var(--rb-border)',
+              background: 'var(--rb-surface-cream)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '12px 6px',
+              cursor: 'pointer',
+              minHeight: 0,
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+              <span
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '7px',
+                  border: '1px solid var(--rb-border)',
+                  background: 'var(--rb-surface)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <BookOpen size={14} color="var(--rb-primary)" />
+              </span>
+              <span
+                style={{
+                  writingMode: 'vertical-rl',
+                  transform: 'rotate(180deg)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: 'var(--rb-text-secondary)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Input Text
+              </span>
+            </div>
+            <Maximize2 size={13} color="var(--rb-text-muted)" />
+          </div>
+        )}
+
         {/* Left Pane (Input) */}
         <div
-          className={`workspace-pane-left ${mobileTab === 'input' ? 'mobile-active-pane' : 'mobile-hidden-pane'}`}
+          className={`workspace-pane-left ${minimizedPanels.input ? 'workspace-pane-desktop-hidden' : ''} ${mobileTab === 'input' ? 'mobile-active-pane' : 'mobile-hidden-pane'}`}
           style={{
             background: 'var(--rb-surface)',
             borderRight: '1px solid var(--rb-border)',
@@ -2571,6 +2771,50 @@ export function Home() {
                   <Trash2 size={16} />
                 </button>
               )}
+              <button
+                type="button"
+                className="hide-on-mobile"
+                onClick={() => toggleMinimizePanel('input')}
+                disabled={!minimizedPanels.input && activePanels.filter((p) => !minimizedPanels[p]).length <= 1}
+                title="Minimize Input panel"
+                aria-label="Minimize Input panel"
+                style={{
+                  width: '26px',
+                  height: '26px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--rb-border)',
+                  background: 'var(--rb-surface)',
+                  color: 'var(--rb-text-muted)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: !minimizedPanels.input && activePanels.filter((p) => !minimizedPanels[p]).length <= 1 ? 'not-allowed' : 'pointer',
+                  opacity: !minimizedPanels.input && activePanels.filter((p) => !minimizedPanels[p]).length <= 1 ? 0.45 : 1,
+                }}
+              >
+                <Minus size={13} />
+              </button>
+              <button
+                type="button"
+                className="hide-on-mobile"
+                onClick={() => toggleExpandPanel('input')}
+                title={isPanelExpanded('input') ? 'Restore split panels' : 'Expand Input panel full width'}
+                aria-label={isPanelExpanded('input') ? 'Restore split panels' : 'Expand Input panel full width'}
+                style={{
+                  width: '26px',
+                  height: '26px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--rb-border)',
+                  background: isPanelExpanded('input') ? 'var(--rb-primary-light)' : 'var(--rb-surface)',
+                  color: isPanelExpanded('input') ? 'var(--rb-primary)' : 'var(--rb-text-muted)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                {isPanelExpanded('input') ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              </button>
             </div>
           </div>
 
@@ -2794,10 +3038,89 @@ export function Home() {
           </div>
         </div>
 
+        {!minimizedPanels.input &&
+          (!minimizedPanels.output || (showCoWriter && !minimizedPanels.cowriter)) && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize Input panel"
+              title="Drag to resize (double-click to reset)"
+              onDoubleClick={resetPanelWeights}
+              onPointerDown={(e) =>
+                startSplitDrag(
+                  'input',
+                  minimizedPanels.output ? 'cowriter' : 'output',
+                  'io',
+                  e
+                )
+              }
+              className={`workspace-splitter ${draggingSplit === 'io' ? 'dragging' : ''}`}
+            />
+          )}
+
+        {minimizedPanels.output && (
+          <div
+            className="hide-on-mobile workspace-pane-minimized"
+            onClick={() => toggleMinimizePanel('output')}
+            title="Restore Output panel"
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleMinimizePanel('output');
+              }
+            }}
+            style={{
+              borderRight: showCoWriter ? '1px solid var(--rb-border)' : 'none',
+              background: 'var(--rb-surface-cream)',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '12px 6px',
+              cursor: 'pointer',
+              minHeight: 0,
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+              <span
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '7px',
+                  border: '1px solid var(--rb-border)',
+                  background: 'var(--rb-surface)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Sparkles size={14} color="var(--rb-primary)" />
+              </span>
+              <span
+                style={{
+                  writingMode: 'vertical-rl',
+                  transform: 'rotate(180deg)',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  color: 'var(--rb-text-secondary)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Output
+              </span>
+            </div>
+            <Maximize2 size={13} color="var(--rb-text-muted)" />
+          </div>
+        )}
+
         {/* Right Pane (Output) */}
         <div
           ref={outputContainerRef}
-          className={`workspace-pane-right ${mobileTab === 'output' ? 'mobile-active-pane' : 'mobile-hidden-pane'}`}
+          className={`workspace-pane-right ${minimizedPanels.output ? 'workspace-pane-desktop-hidden' : ''} ${mobileTab === 'output' ? 'mobile-active-pane' : 'mobile-hidden-pane'}`}
           style={{
             background: 'var(--rb-surface)',
             position: 'relative',
@@ -3032,6 +3355,51 @@ export function Home() {
                 )}
               </div>
             )}
+
+            <div className="hide-on-mobile" style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+              <button
+                type="button"
+                onClick={() => toggleMinimizePanel('output')}
+                disabled={!minimizedPanels.output && activePanels.filter((p) => !minimizedPanels[p]).length <= 1}
+                title="Minimize Output panel"
+                aria-label="Minimize Output panel"
+                style={{
+                  width: '26px',
+                  height: '26px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--rb-border)',
+                  background: 'var(--rb-surface)',
+                  color: 'var(--rb-text-muted)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: !minimizedPanels.output && activePanels.filter((p) => !minimizedPanels[p]).length <= 1 ? 'not-allowed' : 'pointer',
+                  opacity: !minimizedPanels.output && activePanels.filter((p) => !minimizedPanels[p]).length <= 1 ? 0.45 : 1,
+                }}
+              >
+                <Minus size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleExpandPanel('output')}
+                title={isPanelExpanded('output') ? 'Restore split panels' : 'Expand Output panel full width'}
+                aria-label={isPanelExpanded('output') ? 'Restore split panels' : 'Expand Output panel full width'}
+                style={{
+                  width: '26px',
+                  height: '26px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--rb-border)',
+                  background: isPanelExpanded('output') ? 'var(--rb-primary-light)' : 'var(--rb-surface)',
+                  color: isPanelExpanded('output') ? 'var(--rb-primary)' : 'var(--rb-text-muted)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                {isPanelExpanded('output') ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              </button>
+            </div>
           </div>
 
           {/* 🎨 QuillBot-Style 3-Color Legend Bar */}
@@ -5460,9 +5828,20 @@ export function Home() {
         )}
           </div>
         </div>
+        {showCoWriter && !minimizedPanels.output && !minimizedPanels.cowriter && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize Output and Co-Writer panels"
+            title="Drag to resize (double-click to reset)"
+            onDoubleClick={resetPanelWeights}
+            onPointerDown={(e) => startSplitDrag('output', 'cowriter', 'oc', e)}
+            className={`workspace-splitter ${draggingSplit === 'oc' ? 'dragging' : ''}`}
+          />
+        )}
         <CoWriterDrawer
           open={showCoWriter}
-          onClose={() => setShowCoWriter(false)}
+          onClose={closeCoWriter}
           draftText={outputText || inputText}
           providerId={
             (providers.find((p) => p.id === selectedProviderId) || providers[0])?.id || ''
@@ -5486,6 +5865,10 @@ export function Home() {
             if (active?.isManagedFree) refreshFreeTier();
           }}
           isDark={isDark}
+          isMinimized={minimizedPanels.cowriter}
+          isExpanded={isPanelExpanded('cowriter')}
+          onToggleMinimize={() => toggleMinimizePanel('cowriter')}
+          onToggleExpand={() => toggleExpandPanel('cowriter')}
         />
       </div>
     </div>

@@ -594,10 +594,73 @@ select option {
 }
 
 @media (min-width: 768px) {
-  .workspace-pane-left,
+  .workspace-pane-left {
+    display: flex !important;
+    flex: var(--pane-input-grow, 1) 1 0% !important;
+    min-width: 190px;
+  }
+
   .workspace-pane-right {
     display: flex !important;
-    flex: 1 1 50% !important;
+    flex: var(--pane-output-grow, 1) 1 0% !important;
+    min-width: 190px;
+  }
+
+  .cowriter-drawer-panel {
+    display: flex !important;
+    flex: var(--pane-cowriter-grow, 0.8) 1 0% !important;
+    width: auto !important;
+    min-width: 240px;
+  }
+
+  .workspace-pane-desktop-hidden {
+    display: none !important;
+  }
+
+  .workspace-pane-minimized,
+  .cowriter-drawer-panel.workspace-pane-minimized {
+    display: flex !important;
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+  }
+
+  .workspace-splitter {
+    width: 6px;
+    flex: 0 0 6px;
+    cursor: col-resize;
+    position: relative;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    touch-action: none;
+    z-index: 40;
+    transition: background-color 0.15s ease;
+  }
+
+  .workspace-splitter::after {
+    content: '';
+    width: 2px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--rb-border-strong);
+    opacity: 0.7;
+    transition: height 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+  }
+
+  .workspace-splitter:hover,
+  .workspace-splitter.dragging {
+    background: var(--rb-primary-light);
+  }
+
+  .workspace-splitter:hover::after,
+  .workspace-splitter.dragging::after {
+    height: 64px;
+    background: var(--rb-primary);
+    opacity: 1;
   }
 
   .history-drawer-responsive {
@@ -1241,7 +1304,8 @@ html {
 }
 
 @media (max-width: 767.98px) {
-  .studio-left-sidebar {
+  .studio-left-sidebar,
+  .workspace-splitter {
     display: none !important;
   }
   .cowriter-drawer-panel {

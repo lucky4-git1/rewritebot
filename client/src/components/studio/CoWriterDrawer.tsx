@@ -4,7 +4,10 @@ import {
   Check,
   Copy,
   FilePlus2,
+  Maximize2,
   MessageSquarePlus,
+  Minimize2,
+  Minus,
   Send,
   Sparkles,
   Square,
@@ -24,6 +27,10 @@ export interface CoWriterDrawerProps {
   onAppendOutput: (text: string) => void;
   onQuotaCheck?: () => void;
   isDark?: boolean;
+  isMinimized?: boolean;
+  isExpanded?: boolean;
+  onToggleMinimize?: () => void;
+  onToggleExpand?: () => void;
 }
 
 const QUICK_PROMPTS: Array<{
@@ -63,6 +70,10 @@ export const CoWriterDrawer: React.FC<CoWriterDrawerProps> = ({
   onAppendOutput,
   onQuotaCheck,
   isDark = false,
+  isMinimized = false,
+  isExpanded = false,
+  onToggleMinimize,
+  onToggleExpand,
 }) => {
   const {
     messages,
@@ -119,6 +130,84 @@ export const CoWriterDrawer: React.FC<CoWriterDrawerProps> = ({
       // ignore clipboard permissions error
     }
   };
+
+  if (isMinimized) {
+    return (
+      <aside
+        aria-label="AI Chat Co-Writer (Minimized)"
+        className="cowriter-drawer-panel workspace-pane-minimized"
+        onClick={onToggleMinimize}
+        title="Restore AI Co-Writer panel"
+        style={{
+          borderLeft: '1px solid var(--rb-border)',
+          background: 'var(--rb-surface-cream)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '12px 6px',
+          cursor: 'pointer',
+          minHeight: 0,
+          overflow: 'hidden',
+          zIndex: 250,
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+          <span
+            style={{
+              width: '28px',
+              height: '28px',
+              borderRadius: '7px',
+              border: '1px solid var(--rb-border)',
+              background: 'var(--rb-surface)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <MessageSquarePlus size={15} color={isDark ? '#c4b5fd' : '#6d28d9'} />
+          </span>
+          <span
+            style={{
+              writingMode: 'vertical-rl',
+              transform: 'rotate(180deg)',
+              fontSize: '11px',
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              textTransform: 'uppercase',
+              color: 'var(--rb-text-secondary)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            AI Co-Writer
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onClose();
+          }}
+          title="Close Co-Writer"
+          aria-label="Close Co-Writer"
+          style={{
+            width: '28px',
+            height: '28px',
+            borderRadius: '6px',
+            border: '1px solid var(--rb-border)',
+            background: 'var(--rb-surface)',
+            color: 'var(--rb-text-muted)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          <X size={14} />
+        </button>
+      </aside>
+    );
+  }
 
   return (
     <aside
@@ -177,6 +266,52 @@ export const CoWriterDrawer: React.FC<CoWriterDrawerProps> = ({
               }}
             >
               <Trash2 size={13} />
+            </button>
+          )}
+          {onToggleMinimize && (
+            <button
+              type="button"
+              className="hide-on-mobile"
+              onClick={onToggleMinimize}
+              title="Minimize Co-Writer panel"
+              aria-label="Minimize Co-Writer panel"
+              style={{
+                width: '28px',
+                height: '28px',
+                borderRadius: '6px',
+                border: '1px solid var(--rb-border)',
+                background: 'var(--rb-surface)',
+                color: 'var(--rb-text-muted)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <Minus size={13} />
+            </button>
+          )}
+          {onToggleExpand && (
+            <button
+              type="button"
+              className="hide-on-mobile"
+              onClick={onToggleExpand}
+              title={isExpanded ? 'Restore split panels' : 'Expand Co-Writer full width'}
+              aria-label={isExpanded ? 'Restore split panels' : 'Expand Co-Writer full width'}
+              style={{
+                width: '28px',
+                height: '28px',
+                borderRadius: '6px',
+                border: '1px solid var(--rb-border)',
+                background: isExpanded ? 'var(--rb-primary-light)' : 'var(--rb-surface)',
+                color: isExpanded ? 'var(--rb-primary)' : 'var(--rb-text-muted)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              {isExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
             </button>
           )}
           <button
