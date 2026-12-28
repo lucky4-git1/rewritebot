@@ -84,3 +84,27 @@ export function paginatedResponse<T>(
   };
   reply.status(200).send(response);
 }
+
+/**
+ * Starts a Server-Sent Events stream while preserving headers already attached
+ * by Fastify hooks and plugins (e.g. `@fastify/cors` Access-Control-* headers).
+ */
+export function startSSEStream(reply: FastifyReply): void {
+  const existing = reply.getHeaders();
+  const rawHeaders: Record<string, string | number | readonly string[]> = {};
+
+  for (const [key, value] of Object.entries(existing)) {
+    if (value !== undefined) {
+      rawHeaders[key] = value as string | number | readonly string[];
+    }
+  }
+
+  reply.hijack();
+  reply.raw.writeHead(200, {
+    ...rawHeaders,
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+}

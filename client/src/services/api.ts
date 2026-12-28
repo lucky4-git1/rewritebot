@@ -1,5 +1,5 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { ApiResponse } from '@rewritebot/shared';
+import { ApiResponse, AIChunk } from '@rewritebot/shared';
 
 export const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:3000/api/v1';
 
@@ -118,6 +118,129 @@ class ApiClient {
 
   getAccessToken(): string | null {
     return this.accessToken;
+  }
+
+  async refreshAccessToken(): Promise<string | null> {
+    const refresh =
+      this.refreshToken ||
+      (typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null);
+    if (!refresh) return null;
+
+    const response = await axios.post<ApiResponse<{ accessToken: string }>>(
+      `${API_BASE_URL}/auth/refresh`,
+      { refreshToken: refresh }
+    );
+    if (response.data.success && response.data.data?.accessToken) {
+      const newAccessToken = response.data.data.accessToken;
+      this.setAccessToken(newAccessToken);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('accessToken', newAccessToken);
+      }
+      return newAccessToken;
+    }
+    return null;
+  }
+
+  async *streamSse(
+    path: string,
+    body: unknown,
+    signal?: AbortSignal
+  ): AsyncGenerator<AIChunk, void, unknown> {
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    const streamUrl = `${API_BASE_URL.replace(/\/+$/, '')}${normalizedPath}`;
+
+    const doFetch = async (tokenOverride?: string | null) => {
+      const token =
+        tokenOverride ??
+        this.accessToken ??
+        (typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null);
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      return fetch(streamUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal,
+      });
+    };
+
+    let response = await doFetch();
+    if (response.status === 401) {
+      try {
+        const refreshed = await this.refreshAccessToken();
+        if (refreshed) {
+          response = await doFetch(refreshed);
+        }
+      } catch {
+        this.clearTokens();
+      }
+    }
+
+    if (!response.ok) {
+      let errMessage = `HTTP error (${response.status})`;
+      try {
+        const errJson = await response.json();
+        if (errJson?.error?.message) {
+          errMessage = errJson.error.message;
+        }
+      } catch {
+        // ignore JSON parse errors
+      }
+      throw new Error(errMessage);
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) {
+      throw new Error('No response body');
+    }
+
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    const parseLines = (block: string): AIChunk[] => {
+      const out: AIChunk[] = [];
+      for (const line of block.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('data:')) {
+          const payload = trimmed.replace(/^data:\s*/, '');
+          try {
+            out.push(JSON.parse(payload) as AIChunk);
+          } catch {
+            // ignore malformed chunk lines
+          }
+        }
+      }
+      return out;
+    };
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split(/\r?\n\r?\n/);
+        buffer = events.pop() || '';
+
+        for (const event of events) {
+          for (const chunk of parseLines(event)) {
+            yield chunk;
+          }
+        }
+      }
+
+      if (buffer.trim()) {
+        for (const chunk of parseLines(buffer)) {
+          yield chunk;
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
   }
 
   clearTokens() {

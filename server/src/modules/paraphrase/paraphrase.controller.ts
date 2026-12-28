@@ -1,7 +1,7 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { ParaphraseService } from './paraphrase.service';
 import { validateSchema } from '../../utils/validation';
-import { successResponse } from '../../utils/response';
+import { successResponse, startSSEStream } from '../../utils/response';
 import { paraphraseSchema, ParaphraseInput } from '@rewritebot/shared';
 import { aiOrchestrator } from '../../ai/AIOrchestrator';
 import { DiagnosticLogger } from '../../utils/diagnostics';
@@ -103,14 +103,8 @@ export class ParaphraseController {
       }
     });
 
-    // Set headers for Server-Sent Events
-    reply.hijack();
-    reply.raw.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive',
-      'X-Accel-Buffering': 'no', // Disable buffering in nginx
-    });
+    // Set headers for Server-Sent Events (preserving @fastify/cors headers)
+    startSSEStream(reply);
 
     let resolvedProviderId = input.providerId || '';
     let resolvedModelId = input.modelId || '';

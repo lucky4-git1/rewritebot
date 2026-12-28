@@ -1,7 +1,8 @@
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { ToolsService } from './tools.service';
 import { validateSchema } from '../../utils/validation';
-import { successResponse } from '../../utils/response';
+import { successResponse, startSSEStream } from '../../utils/response';
+import { UnauthorizedError } from '../../utils/errors';
 import {
   grammarCheckSchema,
   humanizeSchema,
@@ -189,7 +190,10 @@ export class ToolsController {
     request: FastifyRequest<{ Body: unknown }>,
     reply: FastifyReply
   ): Promise<void> {
-    const userId = (request as any).user?.id as string;
+    const userId = (request as any).user?.id as string | undefined;
+    if (!userId) {
+      throw new UnauthorizedError('Authentication required');
+    }
     const input = validateSchema(coWriterChatSchema, request.body);
 
     const abortController = new AbortController();
@@ -199,13 +203,7 @@ export class ToolsController {
       }
     });
 
-    reply.hijack();
-    reply.raw.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
+    startSSEStream(reply);
 
     try {
       for await (const chunk of aiOrchestrator.streamCoWriterChat({
@@ -217,13 +215,19 @@ export class ToolsController {
         modelId: input.modelId,
         signal: abortController.signal,
       })) {
-        reply.raw.write(`data: ${JSON.stringify(chunk)}\n\n`);
+        if (!reply.raw.writableEnded) {
+          reply.raw.write(`data: ${JSON.stringify(chunk)}\n\n`);
+        }
       }
-      reply.raw.end();
+      if (!reply.raw.writableEnded) {
+        reply.raw.end();
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Co-Writer failed';
-      reply.raw.write(`data: ${JSON.stringify({ type: 'error', error: msg })}\n\n`);
-      reply.raw.end();
+      if (!reply.raw.writableEnded) {
+        reply.raw.write(`data: ${JSON.stringify({ type: 'error', error: msg })}\n\n`);
+        reply.raw.end();
+      }
     }
   }
 }
