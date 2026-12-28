@@ -87,7 +87,7 @@ export function Landing() {
             <div
               role="group"
               aria-label="Pricing Currency"
-              className="inline-flex items-center gap-1 rounded-xl border border-[var(--rb-border)] bg-[var(--rb-surface-cream)] p-1"
+              className="inline-flex items-center gap-1 rounded-xl border border-solid border-[var(--rb-border)] bg-[var(--rb-surface-cream)] p-1"
             >
               {(['INR', 'USD'] as const).map((cur) => {
                 const active = pricingCurrency === cur;

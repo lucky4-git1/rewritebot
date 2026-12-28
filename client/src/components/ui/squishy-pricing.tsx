@@ -1,6 +1,6 @@
 import React from "react";
-import { motion } from "framer-motion";
-import { Check } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { Check, Sparkles } from "lucide-react";
 import type { BillingCurrency, BillingPlanId, BillingPlanSpec } from "@rewritebot/shared";
 
 export interface SquishyPricingProps {
@@ -64,43 +64,58 @@ export const DEFAULT_PRICING_PLANS: BillingPlanSpec[] = [
   },
 ];
 
-const CARD_THEMES: Record<
-  BillingPlanId,
-  {
-    background: string;
-    badgeBg: string;
-    badgeText: string;
-    ctaBg: string;
-    ctaText: string;
-    ctaHover: string;
-    BGComponent: React.FC;
-  }
-> = {
+interface CardTheme {
+  gradientCss: string;
+  background: string;
+  glowColor: string;
+  badgeBg: string;
+  badgeText: string;
+  checkColor: string;
+  ctaBg: string;
+  ctaText: string;
+  ctaHover: string;
+  shadowClass: string;
+  BGComponent: React.FC<{ reduceMotion: boolean }>;
+}
+
+const CARD_THEMES: Record<BillingPlanId, CardTheme> = {
   free: {
-    background: "bg-gradient-to-br from-[#2B2426] to-[#1A1516] border border-[#443a3c]",
-    badgeBg: "bg-[#F7F3EB]/15 border-[#F7F3EB]/25",
-    badgeText: "text-[#F7F3EB]",
-    ctaBg: "bg-[#F7F3EB] border-[#F7F3EB]",
-    ctaText: "text-[#251F20]",
-    ctaHover: "hover:bg-transparent hover:text-[#F7F3EB]",
+    gradientCss: "linear-gradient(145deg, #4b7432 0%, #345622 52%, #203715 100%)",
+    background: "bg-gradient-to-br from-[#4b7432] via-[#345622] to-[#203715] border border-solid border-[#BAD797]/45",
+    glowColor: "radial-gradient(circle at 80% 12%, rgba(217, 239, 192, 0.28), transparent 55%)",
+    badgeBg: "bg-[#F7F3EB]/20 border border-solid border-[#F7F3EB]/35",
+    badgeText: "text-[#FAF6EF]",
+    checkColor: "#D9EFC0",
+    ctaBg: "bg-[#FAF6EF] border-2 border-solid border-[#FAF6EF]",
+    ctaText: "text-[#203715]",
+    ctaHover: "hover:bg-white/15 hover:text-[#FAF6EF]",
+    shadowClass: "shadow-[0_18px_40px_-14px_rgba(32,55,21,0.55)] hover:shadow-[0_26px_54px_-12px_rgba(52,86,34,0.65)]",
     BGComponent: BGComponent1,
   },
   pro: {
-    background: "bg-gradient-to-br from-[#670626] to-[#420318] border border-[#BAD797]/40",
-    badgeBg: "bg-[#BAD797]/20 border-[#BAD797]/45",
-    badgeText: "text-[#BAD797]",
-    ctaBg: "bg-[#BAD797] border-[#BAD797]",
+    gradientCss: "linear-gradient(145deg, #a61344 0%, #75072c 52%, #470319 100%)",
+    background: "bg-gradient-to-br from-[#a61344] via-[#75072c] to-[#470319] border border-solid border-[#BAD797]/55",
+    glowColor: "radial-gradient(circle at 82% 10%, rgba(226, 114, 147, 0.34), transparent 55%)",
+    badgeBg: "bg-[#BAD797]/25 border border-solid border-[#BAD797]/60",
+    badgeText: "text-[#D9EFC0]",
+    checkColor: "#BAD797",
+    ctaBg: "bg-[#BAD797] border-2 border-solid border-[#BAD797]",
     ctaText: "text-[#251F20]",
-    ctaHover: "hover:bg-transparent hover:text-[#FAF6EF] hover:border-[#BAD797]",
+    ctaHover: "hover:bg-white/15 hover:text-[#FAF6EF] hover:border-[#BAD797]",
+    shadowClass: "shadow-[0_22px_48px_-12px_rgba(103,6,38,0.6)] hover:shadow-[0_30px_60px_-12px_rgba(166,19,68,0.72)]",
     BGComponent: BGComponent2,
   },
   studio: {
-    background: "bg-gradient-to-br from-[#294022] to-[#182714] border border-[#BAD797]/30",
-    badgeBg: "bg-[#F7F3EB]/15 border-[#BAD797]/35",
-    badgeText: "text-[#F7F3EB]",
-    ctaBg: "bg-[#F7F3EB] border-[#F7F3EB]",
-    ctaText: "text-[#1A2A15]",
-    ctaHover: "hover:bg-transparent hover:text-[#F7F3EB]",
+    gradientCss: "linear-gradient(145deg, #c25124 0%, #8e3013 54%, #571909 100%)",
+    background: "bg-gradient-to-br from-[#c25124] via-[#8e3013] to-[#571909] border border-solid border-[#EADBB9]/45",
+    glowColor: "radial-gradient(circle at 80% 12%, rgba(246, 189, 122, 0.3), transparent 55%)",
+    badgeBg: "bg-[#FAF6EF]/20 border border-solid border-[#EADBB9]/45",
+    badgeText: "text-[#FAF6EF]",
+    checkColor: "#EADBB9",
+    ctaBg: "bg-[#FAF6EF] border-2 border-solid border-[#FAF6EF]",
+    ctaText: "text-[#571909]",
+    ctaHover: "hover:bg-white/15 hover:text-[#FAF6EF]",
+    shadowClass: "shadow-[0_18px_40px_-14px_rgba(142,48,19,0.55)] hover:shadow-[0_26px_54px_-12px_rgba(194,81,36,0.65)]",
     BGComponent: BGComponent3,
   },
 };
@@ -113,9 +128,11 @@ export const Component: React.FC<SquishyPricingProps> = ({
   onSelectPlan,
   compact = false,
 }) => {
+  const reduceMotion = Boolean(useReducedMotion());
+
   return (
-    <div className="mx-auto flex w-full max-w-[1100px] flex-wrap items-stretch justify-center gap-5">
-      {plans.map((plan) => {
+    <div className="mx-auto grid w-full max-w-[1080px] grid-cols-1 justify-items-center gap-6 lg:grid-cols-3">
+      {plans.map((plan, index) => {
         const theme = CARD_THEMES[plan.id] || CARD_THEMES.pro;
         const priceNumber = currency === "INR" ? plan.monthlyPriceInr : plan.monthlyPriceUsd;
         const symbol = currency === "INR" ? "₹" : "$";
@@ -127,6 +144,8 @@ export const Component: React.FC<SquishyPricingProps> = ({
         return (
           <PricingCard
             key={plan.id}
+            index={index}
+            popular={Boolean(plan.popular)}
             label={isCurrent ? `${plan.name} · Active` : plan.badge}
             title={plan.name}
             symbol={symbol}
@@ -137,6 +156,7 @@ export const Component: React.FC<SquishyPricingProps> = ({
             cta={isCurrent ? "Current Plan" : isSelected ? `Selected · ${plan.name}` : plan.ctaLabel}
             isSelected={isSelected}
             compact={compact}
+            reduceMotion={reduceMotion}
             theme={theme}
             onAction={() => onSelectPlan?.(plan)}
           />
@@ -149,6 +169,8 @@ export const Component: React.FC<SquishyPricingProps> = ({
 export const SquishyPricing = Component;
 
 interface PricingCardProps {
+  index: number;
+  popular: boolean;
   label: string;
   title: string;
   symbol: string;
@@ -159,11 +181,14 @@ interface PricingCardProps {
   cta: string;
   isSelected?: boolean;
   compact?: boolean;
-  theme: (typeof CARD_THEMES)["free"];
+  reduceMotion: boolean;
+  theme: CardTheme;
   onAction: () => void;
 }
 
 const PricingCard: React.FC<PricingCardProps> = ({
+  index,
+  popular,
   label,
   title,
   symbol,
@@ -174,6 +199,7 @@ const PricingCard: React.FC<PricingCardProps> = ({
   cta,
   isSelected,
   compact,
+  reduceMotion,
   theme,
   onAction,
 }) => {
@@ -181,45 +207,60 @@ const PricingCard: React.FC<PricingCardProps> = ({
 
   return (
     <motion.div
-      whileHover="hover"
-      transition={{ duration: 0.75, ease: "backInOut" }}
-      variants={{ hover: { scale: 1.03 } }}
+      initial={reduceMotion ? undefined : { opacity: 0, y: 18 }}
+      whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      whileHover={reduceMotion ? undefined : "hover"}
+      whileTap={reduceMotion ? undefined : { scale: 0.985 }}
+      transition={{ duration: 0.45, delay: index * 0.08, ease: [0.22, 1, 0.36, 1] }}
+      variants={reduceMotion ? undefined : { hover: { y: -6, scale: 1.025 } }}
       onClick={onAction}
-      className={`relative flex w-full max-w-[336px] shrink-0 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-6 text-[#F7F3EB] shadow-lg transition-shadow hover:shadow-2xl ${
-        compact ? "min-h-[420px]" : "min-h-[455px]"
-      } ${theme.background} ${isSelected ? "ring-2 ring-[#BAD797] ring-offset-2 ring-offset-[var(--rb-background)]" : ""}`}
+      style={{ backgroundImage: theme.gradientCss }}
+      className={`relative flex w-full max-w-[360px] lg:max-w-none cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-6 text-[#FAF6EF] transition-shadow duration-300 ${
+        compact ? "min-h-[420px]" : "min-h-[450px]"
+      } ${theme.background} ${theme.shadowClass} ${
+        isSelected ? "ring-2 ring-[#BAD797] ring-offset-2 ring-offset-[var(--rb-background)]" : ""
+      }`}
     >
+      {/* Top radial ambient sheen */}
+      <div
+        aria-hidden="true"
+        style={{ background: theme.glowColor }}
+        className="pointer-events-none absolute inset-0 z-0"
+      />
+
       <div className="relative z-10 flex flex-col">
         <div className="mb-3 flex items-center justify-between gap-2">
           <span
-            className={`inline-block w-fit rounded-full border px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider backdrop-blur-sm ${theme.badgeBg} ${theme.badgeText}`}
+            className={`inline-flex w-fit items-center gap-1 rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider backdrop-blur-sm ${theme.badgeBg} ${theme.badgeText}`}
           >
-            {label}
+            {popular && <Sparkles size={11} />}
+            <span>{label}</span>
           </span>
-          <span className="text-[12px] font-semibold text-[#F7F3EB]/80">{title}</span>
+          <span className="text-[12px] font-bold tracking-wide text-[#FAF6EF]/90">{title}</span>
         </div>
 
         <motion.div
-          initial={{ scale: 0.94 }}
-          variants={{ hover: { scale: 1 } }}
-          transition={{ duration: 0.65, ease: "backInOut" }}
+          initial={reduceMotion ? undefined : { scale: 0.95 }}
+          variants={reduceMotion ? undefined : { hover: { scale: 1.03 } }}
+          transition={{ duration: 0.55, ease: "backInOut" }}
           className="my-1 origin-top-left font-mono"
         >
           <div className="flex items-baseline gap-1">
-            <span className="text-[46px] font-black leading-none tracking-tight text-[#FAF6EF]">
+            <span className="text-[46px] font-black leading-none tracking-tight text-white drop-shadow-sm">
               {symbol}
               {monthlyPrice}
             </span>
-            <span className="text-[15px] font-semibold text-[#F7F3EB]/75">/{periodLabel}</span>
+            <span className="text-[15px] font-semibold text-[#FAF6EF]/85">/{periodLabel}</span>
           </div>
         </motion.div>
 
-        <p className="mt-2 mb-4 text-[13.5px] leading-relaxed text-[#F7F3EB]/88">{tagline}</p>
+        <p className="mt-2 mb-4 text-[13.5px] leading-relaxed text-[#FAF6EF]/92">{tagline}</p>
 
-        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
           {features.map((feat) => (
-            <li key={feat} className="flex items-start gap-2 text-[12.5px] leading-snug text-[#FAF6EF]/92">
-              <Check size={14} className="mt-0.5 shrink-0 text-[#BAD797]" />
+            <li key={feat} className="flex items-start gap-2 text-[12.5px] leading-snug text-white/95">
+              <Check size={14} color={theme.checkColor} className="mt-0.5 shrink-0" />
               <span>{feat}</span>
             </li>
           ))}
@@ -232,17 +273,17 @@ const PricingCard: React.FC<PricingCardProps> = ({
           e.stopPropagation();
           onAction();
         }}
-        className={`relative z-20 mt-6 w-full cursor-pointer rounded-xl border-2 py-2.5 text-center font-mono text-[12.5px] font-black uppercase tracking-wide backdrop-blur-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#BAD797]/70 ${theme.ctaBg} ${theme.ctaText} ${theme.ctaHover}`}
+        className={`relative z-20 mt-6 w-full cursor-pointer rounded-xl py-2.5 text-center font-mono text-[12.5px] font-black uppercase tracking-wide backdrop-blur-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#BAD797]/80 ${theme.ctaBg} ${theme.ctaText} ${theme.ctaHover}`}
       >
         {cta}
       </button>
 
-      <BGComponent />
+      <BGComponent reduceMotion={reduceMotion} />
     </motion.div>
   );
 };
 
-function BGComponent1() {
+function BGComponent1({ reduceMotion }: { reduceMotion: boolean }) {
   return (
     <motion.svg
       width="336"
@@ -250,32 +291,34 @@ function BGComponent1() {
       viewBox="0 0 320 384"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      variants={{ hover: { scale: 1.45 } }}
-      transition={{ duration: 0.9, ease: "backInOut" }}
-      className="pointer-events-none absolute inset-0 z-0 h-full w-full opacity-80"
+      variants={{ hover: { scale: 1.42 } }}
+      transition={{ duration: 0.85, ease: "backInOut" }}
+      className="pointer-events-none absolute inset-0 z-0 h-full w-full"
     >
       <motion.circle
-        variants={{ hover: { scaleY: 0.55, y: -24 } }}
-        transition={{ duration: 0.9, ease: "backInOut", delay: 0.15 }}
+        animate={reduceMotion ? undefined : { y: [0, -10, 0], scale: [1, 1.04, 1] }}
+        transition={{ duration: 6.5, repeat: Infinity, ease: "easeInOut" }}
+        variants={{ hover: { scaleY: 0.55, y: -26 } }}
         cx="160.5"
         cy="114.5"
         r="101.5"
-        fill="rgba(247, 243, 235, 0.08)"
+        fill="rgba(255, 255, 255, 0.14)"
       />
       <motion.ellipse
+        animate={reduceMotion ? undefined : { y: [0, 8, 0], scaleX: [1, 1.05, 1] }}
+        transition={{ duration: 7.5, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
         variants={{ hover: { scaleY: 2.1, y: -24 } }}
-        transition={{ duration: 0.9, ease: "backInOut", delay: 0.15 }}
         cx="160.5"
         cy="265.5"
         rx="101.5"
         ry="43.5"
-        fill="rgba(186, 215, 151, 0.08)"
+        fill="rgba(186, 215, 151, 0.2)"
       />
     </motion.svg>
   );
 }
 
-function BGComponent2() {
+function BGComponent2({ reduceMotion }: { reduceMotion: boolean }) {
   return (
     <motion.svg
       width="336"
@@ -283,35 +326,35 @@ function BGComponent2() {
       viewBox="0 0 320 384"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      variants={{ hover: { scale: 1.06 } }}
-      transition={{ duration: 0.9, ease: "backInOut" }}
-      className="pointer-events-none absolute inset-0 z-0 h-full w-full opacity-90"
+      variants={{ hover: { scale: 1.08 } }}
+      transition={{ duration: 0.85, ease: "backInOut" }}
+      className="pointer-events-none absolute inset-0 z-0 h-full w-full"
     >
       <motion.rect
         x="14"
         width="153"
         height="153"
-        rx="16"
-        fill="rgba(0, 0, 0, 0.22)"
+        rx="18"
+        fill="rgba(255, 255, 255, 0.14)"
+        animate={reduceMotion ? undefined : { rotate: [0, 6, 0], y: [12, 22, 12] }}
+        transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
         variants={{ hover: { y: 219, rotate: "90deg", scaleX: 2 } }}
-        style={{ y: 12 }}
-        transition={{ delay: 0.15, duration: 0.9, ease: "backInOut" }}
       />
       <motion.rect
         x="155"
         width="153"
         height="153"
-        rx="16"
-        fill="rgba(186, 215, 151, 0.11)"
+        rx="18"
+        fill="rgba(186, 215, 151, 0.2)"
+        animate={reduceMotion ? undefined : { rotate: [0, -6, 0], y: [219, 206, 219] }}
+        transition={{ duration: 7.5, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
         variants={{ hover: { y: 12, rotate: "90deg", scaleX: 2 } }}
-        style={{ y: 219 }}
-        transition={{ delay: 0.15, duration: 0.9, ease: "backInOut" }}
       />
     </motion.svg>
   );
 }
 
-function BGComponent3() {
+function BGComponent3({ reduceMotion }: { reduceMotion: boolean }) {
   return (
     <motion.svg
       width="336"
@@ -319,27 +362,30 @@ function BGComponent3() {
       viewBox="0 0 320 384"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      variants={{ hover: { scale: 1.22 } }}
-      transition={{ duration: 0.9, ease: "backInOut" }}
-      className="pointer-events-none absolute inset-0 z-0 h-full w-full opacity-85"
+      variants={{ hover: { scale: 1.24 } }}
+      transition={{ duration: 0.85, ease: "backInOut" }}
+      className="pointer-events-none absolute inset-0 z-0 h-full w-full"
     >
       <motion.path
+        animate={reduceMotion ? undefined : { y: [0, -10, 0] }}
+        transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
         variants={{ hover: { y: -46 } }}
-        transition={{ delay: 0.25, duration: 0.9, ease: "backInOut" }}
         d="M148.893 157.531C154.751 151.673 164.249 151.673 170.107 157.531L267.393 254.818C273.251 260.676 273.251 270.173 267.393 276.031L218.75 324.674C186.027 357.397 132.973 357.397 100.25 324.674L51.6068 276.031C45.7489 270.173 45.7489 260.676 51.6068 254.818L148.893 157.531Z"
-        fill="rgba(0, 0, 0, 0.2)"
+        fill="rgba(255, 255, 255, 0.12)"
       />
       <motion.path
+        animate={reduceMotion ? undefined : { y: [0, -8, 0] }}
+        transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 0.2 }}
         variants={{ hover: { y: -46 } }}
-        transition={{ delay: 0.16, duration: 0.9, ease: "backInOut" }}
         d="M148.893 99.069C154.751 93.2111 164.249 93.2111 170.107 99.069L267.393 196.356C273.251 202.213 273.251 211.711 267.393 217.569L218.75 266.212C186.027 298.935 132.973 298.935 100.25 266.212L51.6068 217.569C45.7489 211.711 45.7489 202.213 51.6068 196.356L148.893 99.069Z"
-        fill="rgba(186, 215, 151, 0.12)"
+        fill="rgba(250, 246, 239, 0.18)"
       />
       <motion.path
+        animate={reduceMotion ? undefined : { y: [0, -6, 0] }}
+        transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
         variants={{ hover: { y: -46 } }}
-        transition={{ delay: 0.08, duration: 0.9, ease: "backInOut" }}
         d="M148.893 40.6066C154.751 34.7487 164.249 34.7487 170.107 40.6066L267.393 137.893C273.251 143.751 273.251 153.249 267.393 159.106L218.75 207.75C186.027 240.473 132.973 240.473 100.25 207.75L51.6068 159.106C45.7489 153.249 45.7489 143.751 51.6068 137.893L148.893 40.6066Z"
-        fill="rgba(247, 243, 235, 0.08)"
+        fill="rgba(234, 219, 185, 0.15)"
       />
     </motion.svg>
   );

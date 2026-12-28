@@ -328,7 +328,7 @@ export function Billing() {
           <div
             role="group"
             aria-label="Billing Currency"
-            className="inline-flex items-center gap-1 rounded-xl border border-[var(--rb-border)] bg-[var(--rb-surface-cream)] p-1"
+            className="inline-flex items-center gap-1 rounded-xl border border-solid border-[var(--rb-border)] bg-[var(--rb-surface-cream)] p-1"
           >
             {(['INR', 'USD'] as const).map((cur) => {
               const active = currency === cur;
@@ -365,7 +365,7 @@ export function Billing() {
         </section>
 
         {/* Checkout Workbench + Interactive Thermal Receipt Printer */}
-        <section className="grid grid-cols-1 items-start gap-8 rounded-3xl border border-[var(--rb-border)] bg-[var(--rb-surface)] p-6 shadow-sm lg:grid-cols-[1.15fr_0.85fr] lg:p-10">
+        <section className="grid grid-cols-1 items-start gap-8 rounded-3xl border border-solid border-[var(--rb-border)] bg-[var(--rb-surface)] p-6 shadow-sm lg:grid-cols-[1.15fr_0.85fr] lg:p-10">
           {/* Left: Checkout Summary, Razorpay Button & History */}
           <div className="flex flex-col gap-6">
             <div>
@@ -380,7 +380,7 @@ export function Billing() {
             </div>
 
             {/* Active Plan Breakdown Card */}
-            <div className="rounded-2xl border border-[var(--rb-border)] bg-[var(--rb-surface-cream)] p-5">
+            <div className="rounded-2xl border border-solid border-[var(--rb-border)] bg-[var(--rb-surface-cream)] p-5">
               <div className="mb-3 flex items-center justify-between border-b border-[var(--rb-border-light)] pb-3">
                 <span className="text-[13px] font-semibold text-[var(--rb-text-secondary)]">
                   Daily Managed Llama 3.3 70B Allowance

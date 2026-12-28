@@ -1,5 +1,4 @@
-@tailwind components;
-@tailwind utilities;
+@tailwind base;
 
 /* Reset and Base */
 html,
@@ -1889,3 +1888,6 @@ input:focus-visible {
   outline: 2px solid var(--rb-primary);
   outline-offset: 2px;
 }
+
+@tailwind components;
+@tailwind utilities;

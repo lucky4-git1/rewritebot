@@ -165,7 +165,7 @@ export const PaymentSuccessModal: React.FC<PaymentSuccessModalProps> = ({
             animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 12 }}
             transition={{ type: 'spring', duration: 0.55, bounce: 0.28 }}
-            className="relative z-20 w-full max-w-[440px] overflow-hidden rounded-3xl border border-[#BAD797]/40 bg-[var(--rb-surface)] p-7 text-center shadow-[0_28px_70px_rgba(20,9,13,0.55)]"
+            className="relative z-20 w-full max-w-[440px] overflow-hidden rounded-3xl border border-solid border-[#BAD797]/40 bg-[var(--rb-surface)] p-7 text-center shadow-[0_28px_70px_rgba(20,9,13,0.55)]"
           >
             <button
               type="button"
