@@ -401,9 +401,10 @@ export class BillingService {
 
     const freePlan = getPlanById('free')!;
     const now = new Date();
-    const uniqueSuffix = `${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-    const freeOrderRef = `RB-FREE-${uniqueSuffix}`;
-    const freeReceiptRef = `FREE-${uniqueSuffix}`;
+    const dateStamp = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const serial = crypto.randomInt(100000, 999999);
+    const freeOrderRef = `ORD-${dateStamp}-${serial}`;
+    const freeReceiptRef = `RB-${dateStamp}-${serial}`;
 
     const createdOrder = await prisma.billingOrder.create({
       data: {
