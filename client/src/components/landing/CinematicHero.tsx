@@ -281,20 +281,21 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
       <div className="hero-split-grid">
         {/* LEFT COLUMN: Editorial Headline, Subheadline, CTAs & Legend */}
         <div className="hero-left-col">
-          <div className="editorial-eyebrow-badge" style={{ marginBottom: 'clamp(10px, 1.8vh, 18px)' }}>
-            <span>SYNTACTIC INVERSION ENGINE • V2.4</span>
+          <div className="editorial-eyebrow-badge" style={{ marginBottom: '16px' }}>
+            <span>Syntactic Inversion Engine &middot; v2.4</span>
           </div>
 
           <h1
             className="editorial-headline"
             style={{
-              fontSize: 'clamp(30px, min(4.6vw, 6.8vh), 64px)',
+              fontSize: 'clamp(34px, min(4.3vw, 6.2vh), 58px)',
               fontWeight: 700,
-              lineHeight: 1.06,
+              lineHeight: 1.08,
               color: 'var(--rb-text)',
-              margin: '0 0 clamp(10px, 1.8vh, 16px)',
+              margin: '0 0 16px',
               letterSpacing: '-0.03em',
               maxWidth: '580px',
+              textWrap: 'balance',
             }}
           >
             Say what you mean.{' '}
@@ -305,7 +306,6 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
               className="animate-word-flip"
               style={{
                 color: isDark ? activeWord.darkColor : activeWord.color,
-                fontStyle: 'italic',
                 fontWeight: 700,
               }}
             >
@@ -315,15 +315,16 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
 
           <p
             style={{
-              fontSize: 'clamp(14.5px, min(1.4vw, 2.05vh), 17.5px)',
-              lineHeight: 1.58,
+              fontSize: 'clamp(15px, min(1.3vw, 2vh), 17.5px)',
+              lineHeight: 1.6,
               color: 'var(--rb-text-secondary)',
-              maxWidth: '520px',
-              margin: '0 0 clamp(16px, 2.4vh, 24px)',
+              maxWidth: '510px',
+              margin: '0 0 24px',
+              textWrap: 'pretty',
             }}
           >
             RewriteBot transforms rough sentences through deep clause restructuring and cadence tuning.
-            Your facts, numbers, and voice stay intact — without patchwriting or robotic fluff.
+            Keep your facts, numbers, and voice intact without patchwriting or robotic fluff.
           </p>
 
           {/* Primary & Secondary CTAs */}
@@ -333,8 +334,8 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
               display: 'flex',
               alignItems: 'center',
               flexWrap: 'wrap',
-              gap: '10px',
-              marginBottom: 'clamp(14px, 2.2vh, 22px)',
+              gap: '12px',
+              marginBottom: '22px',
               width: '100%',
             }}
           >
@@ -346,28 +347,28 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                padding: '11px 24px',
+                padding: '12px 24px',
                 borderRadius: '9999px',
-                border: 'none',
+                border: '1px solid transparent',
                 background: '#670626',
                 color: '#FAF6EF',
-                fontSize: '14px',
-                fontWeight: 700,
+                fontSize: '14.5px',
+                fontWeight: 600,
                 cursor: 'pointer',
-                boxShadow: '0 6px 20px rgba(103, 6, 38, 0.35)',
-                transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+                boxShadow: '0 6px 20px rgba(103, 6, 38, 0.32)',
+                transition: 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease',
               }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 10px 28px rgba(103, 6, 38, 0.45)';
+                e.currentTarget.style.boxShadow = '0 10px 26px rgba(103, 6, 38, 0.42)';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.transform = 'none';
-                e.currentTarget.style.boxShadow = '0 6px 20px rgba(103, 6, 38, 0.35)';
+                e.currentTarget.style.boxShadow = '0 6px 20px rgba(103, 6, 38, 0.32)';
               }}
             >
               <span>Launch Studio Free</span>
-              <ArrowRight size={15} color="#BAD797" />
+              <ArrowRight size={15} color="#BAD797" className="hero-arrow-icon" />
             </button>
 
             <a
@@ -377,21 +378,27 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '10px 18px',
+                padding: '12px 20px',
                 borderRadius: '9999px',
                 border: '1px solid var(--rb-border)',
-                background: isDark ? 'rgba(37, 31, 32, 0.5)' : 'var(--rb-surface)',
+                background: isDark ? 'rgba(37, 31, 32, 0.55)' : 'var(--rb-surface)',
                 color: 'var(--rb-text)',
-                fontSize: '13.5px',
+                fontSize: '14.5px',
                 fontWeight: 600,
                 textDecoration: 'none',
-                transition: 'all 0.2s ease',
+                transition: 'border-color 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--rb-primary)')}
-              onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--rb-border)')}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = 'var(--rb-primary)';
+                e.currentTarget.style.transform = 'translateY(-1px)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = 'var(--rb-border)';
+                e.currentTarget.style.transform = 'none';
+              }}
             >
               <span>See Full Capabilities</span>
-              <ChevronRight size={14} color="var(--rb-text-muted)" />
+              <ChevronRight size={15} color="var(--rb-text-muted)" className="hero-arrow-icon" />
             </a>
           </div>
 
@@ -400,10 +407,10 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: '6px',
-              paddingTop: 'clamp(10px, 1.5vh, 14px)',
+              gap: '8px',
+              paddingTop: '16px',
               borderTop: '1px solid var(--rb-border)',
-              maxWidth: '520px',
+              maxWidth: '510px',
               width: '100%',
             }}
           >
@@ -412,22 +419,22 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '14px',
+                gap: '16px',
                 flexWrap: 'wrap',
-                fontSize: '11.5px',
-                color: 'var(--rb-text-muted)',
+                fontSize: '12px',
+                color: 'var(--rb-text-secondary)',
               }}
             >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: isDark ? '#e27293' : '#670626' }} />
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ width: '9px', height: '9px', borderRadius: '3px', background: isDark ? '#e27293' : '#670626' }} />
                 Vocabulary Elevation
               </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: '#f59e0b' }} />
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ width: '9px', height: '9px', borderRadius: '3px', background: '#f59e0b' }} />
                 Clause Inversion
               </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '2px', background: 'var(--rb-border)' }} />
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ width: '9px', height: '9px', borderRadius: '3px', background: 'var(--rb-border-strong)' }} />
                 Factual Anchor
               </span>
             </div>
@@ -437,38 +444,38 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-                fontSize: '12px',
+                gap: '7px',
+                fontSize: '12.5px',
                 fontWeight: 600,
                 color: 'var(--rb-text)',
               }}
             >
-              <ShieldCheck size={14} color="#059669" />
-              <span>Zero Plagiarism & Fact Preservation • Free Llama 3.3 70B Included</span>
+              <ShieldCheck size={15} color="#059669" />
+              <span>Zero Plagiarism &amp; Fact Preservation &middot; 25 Free Llama 3.3 70B Rewrites Daily</span>
             </div>
           </div>
         </div>
 
         {/* RIGHT COLUMN: Mode Bar + Compact Cherry Typewriter */}
         <div className="hero-right-col">
-          {/* Compact Mode Switcher Bar */}
+          {/* Mode Switcher Bar */}
           <div
             style={{
-              padding: '5px 7px',
-              marginBottom: '6px',
-              borderRadius: '10px',
+              padding: '6px 8px',
+              marginBottom: '12px',
+              borderRadius: '12px',
               background: 'var(--rb-surface)',
               border: '1px solid var(--rb-border)',
               boxShadow: 'var(--rb-shadow-sm)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '4px',
+              gap: '6px',
               overflowX: 'auto',
             }}
             className="no-scrollbar"
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
               {(['standard', 'academic', 'executive', 'creative'] as const).map((modeId) => {
                 const isActive = currentMode === modeId;
                 return (
@@ -478,10 +485,10 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                     aria-pressed={isActive}
                     onClick={() => handleModeSwitch(modeId)}
                     style={{
-                      padding: '4px 7px',
-                      borderRadius: '6px',
+                      padding: '5px 9px',
+                      borderRadius: '7px',
                       border: 'none',
-                      fontSize: '10.5px',
+                      fontSize: '11.5px',
                       fontWeight: isActive ? 700 : 500,
                       cursor: 'pointer',
                       whiteSpace: 'nowrap',
@@ -504,19 +511,19 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                padding: '3px 7px',
-                borderRadius: '6px',
+                padding: '5px 9px',
+                borderRadius: '7px',
                 border: '1px solid var(--rb-border)',
                 background: 'var(--rb-surface-cream)',
                 color: 'var(--rb-text)',
-                fontSize: '10.5px',
+                fontSize: '11.5px',
                 fontWeight: 600,
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
               }}
             >
-              <RotateCcw size={10} />
+              <RotateCcw size={11} />
               <span>Replay</span>
             </button>
           </div>
@@ -561,15 +568,15 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: '6px',
-                        marginBottom: '3px',
-                        paddingBottom: '3px',
+                        gap: '8px',
+                        marginBottom: '6px',
+                        paddingBottom: '5px',
                         borderBottom: '1px solid #e6decb',
-                        fontSize: '9px',
+                        fontSize: '10px',
                         fontWeight: 700,
                         letterSpacing: '0.06em',
                         textTransform: 'uppercase',
-                        color: '#7a6f6b',
+                        color: '#6b605c',
                       }}
                     >
                       <span>{activeModeData.label}</span>
@@ -582,11 +589,10 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                       className="typewriter-input-clamp"
                       title={activeModeData.sourceText}
                       style={{
-                        fontSize: '9.5px',
-                        lineHeight: 1.3,
-                        color: '#7c726f',
-                        marginBottom: '4px',
-                        fontStyle: 'italic',
+                        fontSize: '10.5px',
+                        lineHeight: 1.38,
+                        color: '#6b605c',
+                        marginBottom: '6px',
                       }}
                     >
                       Input: “{activeModeData.sourceText}”
@@ -595,10 +601,10 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                     <div
                       className="font-serif"
                       style={{
-                        fontSize: 'clamp(11px, min(1.22vw, 1.72vh), 13.2px)',
-                        lineHeight: 1.4,
+                        fontSize: 'clamp(11.5px, min(1.18vw, 1.65vh), 13.5px)',
+                        lineHeight: 1.45,
                         color: '#1e191a',
-                        minHeight: '36px',
+                        minHeight: '38px',
                       }}
                     >
                       “
@@ -659,41 +665,41 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
 
                     <div
                       style={{
-                        marginTop: '8px',
-                        paddingTop: '6px',
+                        marginTop: '10px',
+                        paddingTop: '7px',
                         borderTop: '1px dashed #dcd2bf',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: '6px',
+                        gap: '8px',
                         flexWrap: 'wrap',
                       }}
                     >
-                      <span style={{ fontSize: '9.5px', color: '#5a5052', fontWeight: 500 }}>
+                      <span style={{ fontSize: '10px', color: '#5a5052', fontWeight: 600 }}>
                         {hoveredSynonym || pinnedSynonym
-                          ? `Synonyms: ${(hoveredSynonym || pinnedSynonym)!.join(' • ')}`
+                          ? `Synonyms: ${(hoveredSynonym || pinnedSynonym)!.join(' · ')}`
                           : activeModeData.readabilityShift}
                       </span>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <button
                           type="button"
                           onClick={handleCopy}
                           style={{
                             background: '#ffffff',
                             border: '1px solid #d7cdbb',
-                            borderRadius: '5px',
-                            padding: '2px 7px',
+                            borderRadius: '6px',
+                            padding: '3px 8px',
                             color: copied ? '#047857' : '#251f20',
                             cursor: 'pointer',
-                            fontSize: '10px',
+                            fontSize: '10.5px',
                             fontWeight: 600,
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '3px',
+                            gap: '4px',
                           }}
                         >
-                          {copied ? <Check size={10} /> : <Copy size={10} />}
+                          {copied ? <Check size={11} /> : <Copy size={11} />}
                           <span>{copied ? 'Copied' : 'Copy'}</span>
                         </button>
 
@@ -703,19 +709,19 @@ export const CinematicHero: React.FC<CinematicHeroProps> = ({ isDark = false }) 
                           style={{
                             background: '#670626',
                             border: 'none',
-                            borderRadius: '5px',
-                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            padding: '4px 9px',
                             color: '#FAF6EF',
                             cursor: 'pointer',
-                            fontSize: '10px',
+                            fontSize: '10.5px',
                             fontWeight: 600,
                             display: 'inline-flex',
                             alignItems: 'center',
-                            gap: '3px',
+                            gap: '4px',
                           }}
                         >
                           <span>Studio</span>
-                          <ArrowRight size={10} color="#BAD797" />
+                          <ArrowRight size={11} color="#BAD797" />
                         </button>
                       </div>
                     </div>

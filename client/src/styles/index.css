@@ -1716,35 +1716,35 @@ a:hover svg.lucide-arrow-up-right {
   background: #e27293;
 }
 
-/* Hero Split Layout & Typewriter Stage (100vh Laptop + All-Device Responsive) */
+/* Hero Split Layout & Typewriter Stage (Balanced 100svh Desktop + Responsive) */
 .hero-section {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 20px 16px 28px;
+  padding: clamp(20px, 4vw, 36px) clamp(16px, 4vw, 32px) clamp(32px, 5vw, 48px);
   max-width: 1240px;
   margin: 0 auto;
   z-index: 1;
   box-sizing: border-box;
+  overflow-x: clip;
 }
 
 @media (min-width: 960px) {
   .hero-section {
-    min-height: calc(100vh - 64px);
-    min-height: calc(100svh - 64px);
-    padding: clamp(10px, 2vh, 26px) 24px clamp(12px, 2.2vh, 28px);
-    justify-content: space-between;
+    min-height: calc(100vh - 68px);
+    min-height: calc(100svh - 68px);
+    padding: clamp(16px, 2.8vh, 32px) clamp(24px, 3vw, 40px) clamp(24px, 3.6vh, 44px);
+    justify-content: center;
   }
 }
 
 .hero-split-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 24px;
+  gap: clamp(28px, 5vw, 40px);
   align-items: center;
   width: 100%;
-  margin: auto 0;
 }
 
 .hero-left-col {
@@ -1764,16 +1764,29 @@ a:hover svg.lucide-arrow-up-right {
   margin: 0 auto;
 }
 
+.hero-arrow-icon {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-cta-btn-primary:hover .hero-arrow-icon,
+.hero-cta-btn-secondary:hover .hero-arrow-icon {
+  transform: translateX(3px);
+}
+
 @media (min-width: 640px) and (max-width: 959px) {
+  .hero-section {
+    padding: 28px 24px 44px;
+  }
+
   .hero-right-col {
-    max-width: 440px;
+    max-width: 430px;
   }
 }
 
 @media (min-width: 960px) {
   .hero-split-grid {
-    grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
-    gap: clamp(24px, 3.5vw, 48px);
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+    gap: clamp(28px, 4vw, 56px);
   }
 
   .hero-left-col {
@@ -1786,7 +1799,7 @@ a:hover svg.lucide-arrow-up-right {
   }
 
   .hero-right-col {
-    max-width: clamp(355px, min(42vw, 56vh), 460px);
+    max-width: clamp(330px, min(40vw, 52vh), 445px);
   }
 }
 
@@ -1794,7 +1807,7 @@ a:hover svg.lucide-arrow-up-right {
   position: relative;
   width: 100%;
   margin: 0 auto;
-  padding-top: clamp(228px, 58vw, 248px);
+  padding-top: clamp(192px, 50vw, 224px);
 }
 
 .typewriter-deck {
@@ -1806,10 +1819,10 @@ a:hover svg.lucide-arrow-up-right {
 
 .typewriter-paper-slot {
   position: absolute;
-  left: 12.5%;
-  right: 12.5%;
+  left: 12%;
+  right: 12%;
   bottom: 83.2%;
-  height: clamp(222px, 56vw, 242px);
+  height: clamp(186px, 48.5vw, 218px);
   overflow: hidden;
   z-index: 2;
   pointer-events: none;
@@ -1820,21 +1833,21 @@ a:hover svg.lucide-arrow-up-right {
 
 @media (min-width: 640px) and (max-width: 959px) {
   .typewriter-stage-shell {
-    padding-top: 244px;
+    padding-top: 220px;
   }
 
   .typewriter-paper-slot {
-    height: 236px;
+    height: 214px;
   }
 }
 
 @media (min-width: 960px) {
   .typewriter-stage-shell {
-    padding-top: clamp(214px, 30.2vh, 246px);
+    padding-top: clamp(190px, 26.5vh, 226px);
   }
 
   .typewriter-paper-slot {
-    height: clamp(208px, 29.5vh, 240px);
+    height: clamp(184px, 25.8vh, 220px);
   }
 }
 
@@ -1845,8 +1858,8 @@ a:hover svg.lucide-arrow-up-right {
   color: #251f20;
   border: 1px solid #dfd6c7;
   border-bottom: none;
-  border-radius: 6px 6px 0 0;
-  padding: 8px 11px 10px;
+  border-radius: 8px 8px 0 0;
+  padding: 10px 12px 12px;
   box-shadow:
     0 -8px 24px rgba(37, 31, 32, 0.14),
     inset 0 -14px 20px -12px rgba(37, 31, 32, 0.16);
@@ -1859,7 +1872,7 @@ a:hover svg.lucide-arrow-up-right {
 
 @media (min-width: 960px) {
   .typewriter-paper-sheet {
-    padding: 10px 13px 13px;
+    padding: 11px 14px 14px;
   }
 }
 
