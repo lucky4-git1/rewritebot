@@ -1734,7 +1734,7 @@ a:hover svg.lucide-arrow-up-right {
   .hero-section {
     min-height: calc(100vh - 68px);
     min-height: calc(100svh - 68px);
-    padding: clamp(16px, 2.8vh, 32px) clamp(24px, 3vw, 40px) clamp(24px, 3.6vh, 44px);
+    padding: clamp(8px, 1.6vh, 22px) clamp(24px, 3.2vw, 44px) clamp(10px, 1.6vh, 22px);
     justify-content: center;
   }
 }
@@ -1742,7 +1742,7 @@ a:hover svg.lucide-arrow-up-right {
 .hero-split-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: clamp(28px, 5vw, 40px);
+  gap: clamp(24px, 4.5vw, 36px);
   align-items: center;
   width: 100%;
 }
@@ -1760,7 +1760,7 @@ a:hover svg.lucide-arrow-up-right {
 
 .hero-right-col {
   width: 100%;
-  max-width: min(100%, 400px);
+  max-width: min(100%, 420px);
   margin: 0 auto;
 }
 
@@ -1779,14 +1779,14 @@ a:hover svg.lucide-arrow-up-right {
   }
 
   .hero-right-col {
-    max-width: 430px;
+    max-width: 460px;
   }
 }
 
 @media (min-width: 960px) {
   .hero-split-grid {
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
-    gap: clamp(28px, 4vw, 56px);
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+    gap: clamp(24px, 3.2vw, 44px);
   }
 
   .hero-left-col {
@@ -1799,7 +1799,8 @@ a:hover svg.lucide-arrow-up-right {
   }
 
   .hero-right-col {
-    max-width: clamp(330px, min(40vw, 52vh), 445px);
+    max-width: clamp(380px, min(46vw, calc((100svh - 140px) / 1.18)), 500px);
+    justify-self: end;
   }
 }
 
@@ -1807,7 +1808,8 @@ a:hover svg.lucide-arrow-up-right {
   position: relative;
   width: 100%;
   margin: 0 auto;
-  padding-top: clamp(192px, 50vw, 224px);
+  /* Scale paper headroom proportionally to typewriter width so the mode bar hugs the paper */
+  padding-top: 35%;
 }
 
 .typewriter-deck {
@@ -1819,10 +1821,10 @@ a:hover svg.lucide-arrow-up-right {
 
 .typewriter-paper-slot {
   position: absolute;
-  left: 12%;
-  right: 12%;
+  left: 11.5%;
+  right: 11.5%;
   bottom: 83.2%;
-  height: clamp(186px, 48.5vw, 218px);
+  height: 56%;
   overflow: hidden;
   z-index: 2;
   pointer-events: none;
@@ -1833,27 +1835,30 @@ a:hover svg.lucide-arrow-up-right {
 
 @media (min-width: 640px) and (max-width: 959px) {
   .typewriter-stage-shell {
-    padding-top: 220px;
+    padding-top: 35%;
   }
 
   .typewriter-paper-slot {
-    height: 214px;
+    height: 56%;
   }
 }
 
 @media (min-width: 960px) {
   .typewriter-stage-shell {
-    padding-top: clamp(190px, 26.5vh, 226px);
+    padding-top: 35%;
   }
 
   .typewriter-paper-slot {
-    height: clamp(184px, 25.8vh, 220px);
+    height: 56%;
   }
 }
 
 .typewriter-paper-sheet {
   width: 100%;
-  min-height: 78%;
+  height: 98%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   background: #fffdf8;
   color: #251f20;
   border: 1px solid #dfd6c7;
@@ -1872,7 +1877,7 @@ a:hover svg.lucide-arrow-up-right {
 
 @media (min-width: 960px) {
   .typewriter-paper-sheet {
-    padding: 11px 14px 14px;
+    padding: 12px 15px 14px;
   }
 }
 
