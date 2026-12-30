@@ -35,7 +35,7 @@ export interface ReceiptPrinterProps {
   /** Last line, under the barcode */
   message?: string;
   items?: ReceiptItem[];
-  /** 0.18 is 18% GST */
+  /** Tax rate (0 is 0% extra tax) */
   taxRate?: number;
   /** Tip choices, 0.15 is 15% */
   tips?: number[];
@@ -52,7 +52,7 @@ export interface ReceiptPrinterProps {
 }
 
 const DEFAULT_ITEMS: ReceiptItem[] = [
-  { name: "Creator Pro (Monthly)", quantity: 1, price: 499 },
+  { name: "Creator Pro (Monthly)", quantity: 1, price: 199 },
   { name: "500/day Llama 3.3 70B", quantity: 1, price: 0 },
   { name: "Compare & Guard Suite", quantity: 1, price: 0 },
 ];
@@ -95,7 +95,7 @@ export function ReceiptPrinter({
   table = "30 Days",
   message = "Say it better. Instantly.",
   items = DEFAULT_ITEMS,
-  taxRate = 0.18,
+  taxRate = 0,
   tips = [0, 0.05, 0.1, 0.15],
   defaultTip = 0,
   onTipChange,

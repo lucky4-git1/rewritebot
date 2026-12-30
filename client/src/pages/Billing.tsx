@@ -128,7 +128,7 @@ export function Billing() {
     workbenchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  const taxRate = currency === 'INR' && selectedPlan.id !== 'free' ? 0.18 : 0;
+  const taxRate = 0;
   const planBaseMajor = currency === 'INR' ? selectedPlan.monthlyPriceInr : selectedPlan.monthlyPriceUsd;
   const effectiveTipRate = selectedPlan.id === 'free' ? 0 : tipRate;
   const totalWithTaxAndTipMinor = Math.round(
@@ -428,7 +428,7 @@ export function Billing() {
                       : 'bg-transparent text-[var(--rb-text-secondary)] hover:text-[var(--rb-text)]'
                   }`}
                 >
-                  {cur === 'INR' ? '₹ INR (UPI / Cards / GST)' : '$ USD (International)'}
+                  {cur === 'INR' ? '₹ INR (UPI / Cards / Netbanking)' : '$ USD (International)'}
                 </button>
               );
             })}
@@ -484,7 +484,7 @@ export function Billing() {
               </div>
               <div className="mb-2 flex items-center justify-between text-[13.5px]">
                 <span className="text-[var(--rb-text-secondary)]">
-                  {currency === 'INR' ? 'Estimated GST (18%)' : 'Tax (0%)'}
+                  Tax &amp; Fees (0%)
                 </span>
                 <span className="font-mono font-semibold text-[var(--rb-text)]">
                   {formatMoneyMinor(Math.round(planBaseMajor * taxRate * 100), currency)}

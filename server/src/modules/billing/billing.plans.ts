@@ -24,8 +24,8 @@ export const BILLING_PLANS: BillingPlanSpec[] = [
     badge: 'MOST POPULAR',
     tagline: 'For researchers and heavy writers who want effortless cloud capacity.',
     dailyManagedLimit: 500,
-    monthlyPriceInr: 499,
-    monthlyPriceUsd: 9,
+    monthlyPriceInr: 199,
+    monthlyPriceUsd: 5,
     popular: true,
     features: [
       '500 managed Llama 3.3 70B rewrites / day',
@@ -41,8 +41,8 @@ export const BILLING_PLANS: BillingPlanSpec[] = [
     badge: 'HIGH THROUGHPUT',
     tagline: 'For editorial teams, labs, and long-form publishing workflows.',
     dailyManagedLimit: 2500,
-    monthlyPriceInr: 1499,
-    monthlyPriceUsd: 24,
+    monthlyPriceInr: 599,
+    monthlyPriceUsd: 12,
     features: [
       '2,500 managed Llama 3.3 70B rewrites / day',
       'Batch document exports (.docx, .pdf, Markdown)',

@@ -57,7 +57,7 @@ export function buildReceiptEmail(input: SendReceiptInput): { subject: string; h
   const taxText = formatMoney(order.taxMinor, order.currency);
   const tipText = formatMoney(order.tipMinor, order.currency);
   const totalText = formatMoney(order.totalMinor, order.currency);
-  const taxLabel = order.currency === 'INR' ? 'GST (18%)' : 'Tax';
+  const taxLabel = order.currency === 'INR' && order.taxMinor > 0 ? 'GST (18%)' : 'Tax & Fees (0%)';
   const paymentMethod = isFree ? 'No Charge — Starter Free Plan' : 'Razorpay Verified Checkout';
   const statusLabel = isFree ? 'Active · Free Plan' : 'Paid · Verified';
   const safeAppBase = config.app.url.replace(/\/$/, '');

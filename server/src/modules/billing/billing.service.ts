@@ -21,7 +21,7 @@ import { sendReceiptEmail } from './receiptMailer';
 import { dispatchUserEvent } from '../notifications/notificationDispatcher';
 
 const PLAN_DURATION_DAYS = 30;
-const INR_TAX_RATE = 0.18;
+const INR_TAX_RATE = 0;
 const USD_TAX_RATE = 0;
 
 export class BillingService {
