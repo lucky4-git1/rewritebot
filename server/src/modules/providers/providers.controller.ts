@@ -5,6 +5,7 @@ import { successResponse, paginatedResponse } from '../../utils/response';
 import { addProviderSchema, updateProviderSchema } from '@rewritebot/shared';
 import { maskApiKey } from '../../security/crypto';
 import { freeTierQuotaService } from '../../ai/FreeTierQuotaService';
+import { billingService } from '../billing/billing.service';
 
 export class ProvidersController {
   private providersService: ProvidersService;
@@ -215,6 +216,7 @@ export class ProvidersController {
     reply: FastifyReply
   ): Promise<void> {
     const userId = (request as any).user?.id;
+    await billingService.activateFreePlan(userId, 'INR');
     const provider = await freeTierQuotaService.enableBuiltInFreeProvider(userId, true);
     successResponse(
       reply,

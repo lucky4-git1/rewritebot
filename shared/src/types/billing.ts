@@ -32,6 +32,7 @@ export interface BillingOrderSummary {
 
 export interface BillingStatusResponse {
   planTier: BillingPlanId;
+  hasActivatedPlan?: boolean;
   planExpiresAt: string | null;
   dailyManagedLimit: number;
   razorpayEnabled: boolean;

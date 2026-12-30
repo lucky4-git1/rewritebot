@@ -74,11 +74,11 @@ export function buildWelcomeEmail(input: { name: string; dailyLimit: number }) {
   const text = [
     `Hi ${input.name},`,
     '',
-    'Welcome to RewriteBot Studio! Your account is active and ready to paraphrase with true clause restructuring.',
-    `- Built-in Free Tier: ${input.dailyLimit} Llama 3.3 70B rewrites/day included with zero setup.`,
+    'Welcome to RewriteBot Studio! Your account is created and ready for syntactic clause restructuring.',
+    `- Starter Free (${input.dailyLimit} Llama 3.3 70B rewrites/day): Complete free checkout in Billing to activate it and receive your receipt.`,
     '- Unlimited BYOK: Connect OpenAI, Claude, Groq, Gemini, or local Ollama anytime.',
     '',
-    `Open Studio: ${config.app.url.replace(/\/$/, '')}/app`,
+    `Activate Starter Free: ${config.app.url.replace(/\/$/, '')}/billing?plan=free`,
   ].join('\n');
 
   const html = wrapEditorialHtml({
@@ -86,14 +86,14 @@ export function buildWelcomeEmail(input: { name: string; dailyLimit: number }) {
     headline: `Welcome aboard, ${input.name}.`,
     bodyHtml: `
       <p style="margin:0 0 14px;font-size:14.5px;line-height:1.65;color:#251F20;">
-        Hi <strong>${safeName}</strong>, your RewriteBot workspace is ready with syntactic clause inversion, 9 rewrite modes, Freeze Words, and Originality Guard.
+        Hi <strong>${safeName}</strong>, your RewriteBot account is ready with syntactic clause inversion, 9 rewrite modes, Freeze Words, and Originality Guard.
       </p>
       <div style="background:#FAF6EF;border:1px solid #E0D7CB;border-radius:12px;padding:16px;font-size:13.5px;line-height:1.6;color:#5a5052;">
-        <div><strong>Included immediately:</strong> ${input.dailyLimit} daily Llama 3.3 70B rewrites at no cost.</div>
-        <div style="margin-top:6px;"><strong>Need unlimited usage?</strong> Connect your own API key, run local Ollama, or upgrade anytime.</div>
+        <div><strong>Starter Free (${input.dailyLimit} rewrites/day):</strong> Complete free checkout on the Billing page to activate managed Llama 3.3 70B and get your email receipt.</div>
+        <div style="margin-top:6px;"><strong>Prefer BYOK?</strong> Connect your own API key, run local Ollama, or upgrade anytime.</div>
       </div>`,
-    ctaLabel: 'Open RewriteBot Studio',
-    ctaUrl: '/app',
+    ctaLabel: 'Complete Free Plan Setup',
+    ctaUrl: '/billing?plan=free',
     footerHtml: 'Sent by RewriteBot Studio · Transactional account onboarding notice.',
   });
 

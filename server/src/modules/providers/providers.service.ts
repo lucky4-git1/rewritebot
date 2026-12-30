@@ -17,10 +17,10 @@ export type SafeProvider = Provider & {
 
 export class ProvidersService {
   /**
-   * Get all providers for a user (auto-provisions built-in free tier if empty and configured)
+   * Get all providers for a user (migrates any existing managed free tier models; does not auto-provision before checkout)
    */
   async getUserProviders(userId: string): Promise<SafeProvider[]> {
-    await freeTierQuotaService.ensureFreeTierProviderForUser(userId);
+    await freeTierQuotaService.migrateExistingFreeTierProviders(userId);
 
     const rows = await prisma.provider.findMany({
       where: { userId },

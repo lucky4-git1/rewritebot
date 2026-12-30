@@ -391,6 +391,27 @@ export class FreeTierQuotaService {
   }
 
   /**
+   * Migrate any already-provisioned managed free provider off deprecated Cloudflare model IDs
+   * without auto-provisioning a new free tier before Starter Free checkout completes.
+   */
+  async migrateExistingFreeTierProviders(userId: string): Promise<void> {
+    if (!config.cloudflare.isConfigured) {
+      return;
+    }
+
+    const existing = await prisma.provider.findMany({
+      where: { userId, type: 'cloudflare' },
+      include: { credentials: { select: { id: true } } },
+    });
+
+    for (const p of existing) {
+      if (this.isManagedFreeRecord(p, Boolean(p.credentials?.id))) {
+        await this.migrateDeprecatedManagedProvider(p);
+      }
+    }
+  }
+
+  /**
    * Auto-provision a managed free provider for users who have 0 providers configured,
    * and transparently migrate any existing managed provider stuck on deprecated Cloudflare model IDs.
    */

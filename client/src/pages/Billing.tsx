@@ -221,6 +221,7 @@ export function Billing() {
         const activated = await billingService.activateFreePlan({ currency });
         setStatus((prev) => ({
           planTier: activated.planTier,
+          hasActivatedPlan: true,
           planExpiresAt: prev?.planExpiresAt ?? null,
           dailyManagedLimit: activated.dailyManagedLimit,
           razorpayEnabled: prev?.razorpayEnabled ?? razorpayEnabled,
@@ -288,6 +289,7 @@ export function Billing() {
             const verified = await billingService.verifyPayment(rzpResponse);
             setStatus((prev) => ({
               planTier: verified.planTier,
+              hasActivatedPlan: true,
               planExpiresAt: verified.planExpiresAt,
               dailyManagedLimit: verified.dailyManagedLimit,
               razorpayEnabled: prev?.razorpayEnabled ?? true,
@@ -383,7 +385,9 @@ export function Billing() {
               </Link>
             ) : (
               <span className="hidden rounded-full border border-[var(--rb-border)] bg-[var(--rb-surface-cream)] px-3 py-1 text-[12px] font-semibold text-[var(--rb-text)] sm:inline-flex">
-                Plan: {status?.planTier?.toUpperCase() || 'FREE'} ({status?.dailyManagedLimit ?? 25}/day)
+                {status?.hasActivatedPlan
+                  ? `Plan: ${status.planTier.toUpperCase()} (${status.dailyManagedLimit}/day)`
+                  : 'No Active Plan · Choose Below'}
               </span>
             )}
           </div>
@@ -437,7 +441,7 @@ export function Billing() {
             plans={plans}
             currency={currency}
             selectedPlanId={selectedPlanId}
-            currentPlanId={status?.planTier}
+            currentPlanId={status?.hasActivatedPlan ? status.planTier : undefined}
             onSelectPlan={handlePlanSelect}
           />
         </section>
@@ -548,10 +552,10 @@ export function Billing() {
                     <Mail size={17} color="#BAD797" />
                     <span>
                       {isProcessing
-                        ? 'Activating Free Plan & Issuing Receipt...'
+                        ? 'Completing Free Checkout & Sending Receipt...'
                         : !isAuthenticated
-                          ? 'Sign In to Activate Free Plan & Email Receipt'
-                          : `Activate Free Plan & Email Receipt (${user?.email})`}
+                          ? 'Sign In to Checkout Starter Free & Get Email Receipt'
+                          : `Complete Free Checkout & Email Receipt (${user?.email})`}
                     </span>
                   </>
                 ) : (

@@ -60,7 +60,6 @@ export function Providers() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [providerTypes, setProviderTypes] = useState<ProviderType[]>([]);
   const [freeTier, setFreeTier] = useState<FreeTierStatus | null>(null);
-  const [enablingFreeTier, setEnablingFreeTier] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -123,18 +122,8 @@ export function Providers() {
     }
   };
 
-  const handleEnableFreeTier = async () => {
-    try {
-      setEnablingFreeTier(true);
-      setError('');
-      await apiClient.post<Provider>('/providers/free-tier', {});
-      await loadData();
-      showSuccess('Built-in RewriteBot Free Tier enabled and set as default!');
-    } catch (err: any) {
-      setError(apiClient.handleError(err));
-    } finally {
-      setEnablingFreeTier(false);
-    }
+  const handleEnableFreeTier = () => {
+    navigate('/billing?plan=free');
   };
 
   const handleTypeSelect = (type: string) => {
@@ -502,7 +491,6 @@ export function Providers() {
               {!providers.some((p) => p.isManagedFree) && (
                 <button
                   onClick={handleEnableFreeTier}
-                  disabled={enablingFreeTier}
                   style={{
                     padding: '8px 14px',
                     borderRadius: '8px',
@@ -511,10 +499,10 @@ export function Providers() {
                     color: '#fff',
                     fontSize: '12.5px',
                     fontWeight: 600,
-                    cursor: enablingFreeTier ? 'not-allowed' : 'pointer',
+                    cursor: 'pointer',
                   }}
                 >
-                  {enablingFreeTier ? 'Enabling...' : 'Use Built-in Free Tier'}
+                  Activate Starter Free in Billing
                 </button>
               )}
             </div>

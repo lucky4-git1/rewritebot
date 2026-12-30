@@ -1518,24 +1518,44 @@ export function Home() {
                 </button>
               </div>
             ) : (
-              <button
-                onClick={() => navigate('/providers')}
-                style={{
-                  background: '#fee2e2',
-                  color: '#dc2626',
-                  border: '1px solid #fecaca',
-                  padding: '6px 14px',
-                  borderRadius: '20px',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <AlertCircle size={14} /> Add Provider
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  onClick={() => navigate('/billing?plan=free')}
+                  style={{
+                    background: '#f2f8eb',
+                    color: '#2d5a1e',
+                    border: '1px solid #cbe6ac',
+                    padding: '6px 12px',
+                    borderRadius: '20px',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                  }}
+                >
+                  <Sparkles size={13} /> Get Free Plan
+                </button>
+                <button
+                  onClick={() => navigate('/providers')}
+                  style={{
+                    background: '#fee2e2',
+                    color: '#dc2626',
+                    border: '1px solid #fecaca',
+                    padding: '6px 12px',
+                    borderRadius: '20px',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                  }}
+                >
+                  <AlertCircle size={13} /> Add Provider
+                </button>
+              </div>
             )}
           </div>
         </div>

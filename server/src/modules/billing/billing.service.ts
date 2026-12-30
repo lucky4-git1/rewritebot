@@ -83,14 +83,25 @@ export class BillingService {
 
     const effective = resolveEffectivePlan(user.planTier, user.planExpiresAt);
 
-    const orders = await prisma.billingOrder.findMany({
-      where: { userId, status: 'paid' },
-      orderBy: { createdAt: 'desc' },
-      take: 15,
-    });
+    const [orders, existingManaged] = await Promise.all([
+      prisma.billingOrder.findMany({
+        where: { userId, status: 'paid' },
+        orderBy: { createdAt: 'desc' },
+        take: 15,
+      }),
+      prisma.provider.findFirst({
+        where: { userId, type: 'cloudflare', credentials: { is: null } },
+        select: { id: true },
+      }),
+    ]);
+
+    const hasActivatedPlan = Boolean(
+      effective.planTier !== 'free' || orders.length > 0 || existingManaged
+    );
 
     return {
       planTier: effective.planTier,
+      hasActivatedPlan,
       planExpiresAt:
         effective.planTier === 'free' || !user.planExpiresAt
           ? null
@@ -356,6 +367,8 @@ export class BillingService {
 
     const planSpec = getPlanById(order.planId) || BILLING_PLANS[1];
 
+    await freeTierQuotaService.enableBuiltInFreeProvider(userId, true).catch(() => {});
+
     const emailReceipt = await sendReceiptEmail({
       recipientName: currentUser.name,
       recipientEmail: currentUser.email,
@@ -423,7 +436,7 @@ export class BillingService {
       },
     });
 
-    await freeTierQuotaService.ensureFreeTierProviderForUser(user.id).catch(() => {});
+    await freeTierQuotaService.enableBuiltInFreeProvider(user.id, true);
 
     const effective = resolveEffectivePlan(user.planTier, user.planExpiresAt);
     const mappedOrder = this.mapOrder(createdOrder);
