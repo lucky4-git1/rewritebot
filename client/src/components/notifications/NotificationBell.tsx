@@ -4,9 +4,11 @@ import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   Bell,
+  Check,
   CheckCheck,
   CreditCard,
   Megaphone,
+  RotateCcw,
   Settings2,
   Sparkles,
   Tag,
@@ -48,13 +50,22 @@ export const NotificationBell: React.FC = () => {
   const {
     items,
     unreadCount,
+    lastCleared,
     preferences,
     fetchNotifications,
     markAsRead,
+    undoLastCleared,
+    dismissUndo,
     markAllAsRead,
     fetchPreferences,
     updatePreferences,
   } = useNotificationsStore();
+
+  useEffect(() => {
+    if (!lastCleared) return;
+    const timer = window.setTimeout(() => dismissUndo(), 4500);
+    return () => window.clearTimeout(timer);
+  }, [lastCleared, dismissUndo]);
 
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'feed' | 'prefs'>('feed');
@@ -317,11 +328,11 @@ export const NotificationBell: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                  {view === 'feed' && unreadCount > 0 && (
+                  {view === 'feed' && items.length > 0 && (
                     <button
                       type="button"
                       onClick={markAllAsRead}
-                      title="Mark all as read"
+                      title="Mark all as read and clear inbox"
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
@@ -338,7 +349,7 @@ export const NotificationBell: React.FC = () => {
                       }}
                     >
                       <CheckCheck size={13} />
-                      <span>Read all</span>
+                      <span>Clear all</span>
                     </button>
                   )}
 
@@ -528,8 +539,13 @@ export const NotificationBell: React.FC = () => {
               {/* Feed List */}
               <div style={{ overflowY: 'auto', flex: 1, overscrollBehavior: 'contain' }}>
                 {filteredItems.length === 0 ? (
-                  <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--rb-text-muted)', fontSize: '13px' }}>
-                    You’re all caught up! No notifications in this tab yet.
+                  <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--rb-text-muted)' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--rb-text)', marginBottom: '4px' }}>
+                      You’re all caught up
+                    </div>
+                    <div style={{ fontSize: '12px', lineHeight: 1.5 }}>
+                      Read alerts clear automatically, and older notices expire after 24–48 hours.
+                    </div>
                   </div>
                 ) : (
                   filteredItems.map((item) => {
@@ -564,21 +580,46 @@ export const NotificationBell: React.FC = () => {
                             <Icon size={10} />
                             <span>{meta.label}</span>
                           </span>
-                          <span style={{ fontSize: '10.5px', color: 'var(--rb-text-muted)' }}>
-                            {!item.isRead && (
-                              <span
-                                style={{
-                                  display: 'inline-block',
-                                  width: '6px',
-                                  height: '6px',
-                                  borderRadius: '50%',
-                                  background: '#670626',
-                                  marginRight: '6px',
-                                }}
-                              />
-                            )}
-                            {timeAgo(item.createdAt)}
-                          </span>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <span style={{ fontSize: '10.5px', color: 'var(--rb-text-muted)' }}>
+                              {!item.isRead && (
+                                <span
+                                  style={{
+                                    display: 'inline-block',
+                                    width: '6px',
+                                    height: '6px',
+                                    borderRadius: '50%',
+                                    background: '#670626',
+                                    marginRight: '6px',
+                                  }}
+                                />
+                              )}
+                              {timeAgo(item.createdAt)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                markAsRead(item.id);
+                              }}
+                              title="Mark read & clear"
+                              aria-label="Mark read and clear notification"
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                width: isMobile ? '26px' : '22px',
+                                height: isMobile ? '26px' : '22px',
+                                borderRadius: '6px',
+                                border: '1px solid var(--rb-border)',
+                                background: 'var(--rb-surface)',
+                                color: 'var(--rb-text-muted)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <Check size={12} />
+                            </button>
+                          </div>
                         </div>
 
                         <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--rb-text)', marginBottom: '3px' }}>
@@ -614,6 +655,59 @@ export const NotificationBell: React.FC = () => {
                     );
                   })
                 )}
+              </div>
+
+              {lastCleared && (
+                <div
+                  style={{
+                    padding: '8px 14px',
+                    borderTop: '1px solid var(--rb-border)',
+                    background: 'var(--rb-surface-cream)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    fontSize: '12px',
+                  }}
+                >
+                  <span style={{ color: 'var(--rb-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    Cleared “{lastCleared.title}”
+                  </span>
+                  <button
+                    type="button"
+                    onClick={undoLastCleared}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '4px 9px',
+                      borderRadius: '6px',
+                      border: '1px solid var(--rb-border)',
+                      background: 'var(--rb-surface)',
+                      color: 'var(--rb-primary)',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <RotateCcw size={11} />
+                    <span>Undo</span>
+                  </button>
+                </div>
+              )}
+
+              <div
+                style={{
+                  padding: '8px 14px',
+                  borderTop: '1px solid var(--rb-border-light)',
+                  background: 'var(--rb-surface)',
+                  fontSize: '11px',
+                  color: 'var(--rb-text-muted)',
+                  textAlign: 'center',
+                }}
+              >
+                Auto-clears when read &middot; Quota alerts expire in 24h, updates in 48h
               </div>
             </>
           )}

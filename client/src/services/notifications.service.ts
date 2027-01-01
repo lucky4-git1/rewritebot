@@ -23,6 +23,10 @@ export const notificationsService = {
     return apiClient.patch<NotificationItem>(`/notifications/${id}/read`, {});
   },
 
+  async markUnread(id: string): Promise<NotificationItem> {
+    return apiClient.patch<NotificationItem>(`/notifications/${id}/unread`, {});
+  },
+
   async markAllRead(): Promise<{ updatedCount: number }> {
     return apiClient.post<{ updatedCount: number }>('/notifications/read-all', {});
   },

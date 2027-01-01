@@ -27,6 +27,12 @@ export async function notificationsRoutes(fastify: FastifyInstance) {
     return controller.markRead(request as any, reply);
   });
 
+  fastify.patch('/:id/unread', {
+    preHandler: [authenticate, apiRateLimit],
+  }, async (request, reply) => {
+    return controller.markUnread(request as any, reply);
+  });
+
   fastify.post('/read-all', {
     preHandler: [authenticate, apiRateLimit],
   }, async (request, reply) => {

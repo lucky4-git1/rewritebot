@@ -16,6 +16,7 @@ import { billingRoutes } from './modules/billing/billing.routes';
 import { notificationsRoutes } from './modules/notifications/notifications.routes';
 import { dispatchUserEvent } from './modules/notifications/notificationDispatcher';
 import { buildPlanExpiringEmail } from './modules/mailer/mailer.templates';
+import { notificationsService } from './modules/notifications/notifications.service';
 import { getPlanById } from './modules/billing/billing.plans';
 import { prisma } from './database/prisma';
 import { errorHandler } from './middleware/errorHandler';
@@ -183,6 +184,7 @@ async function checkExpiringSubscriptions() {
 }
 
 let expiryTimer: NodeJS.Timeout | null = null;
+let notificationCleanupTimer: NodeJS.Timeout | null = null;
 
 // Graceful shutdown
 async function gracefulShutdown(signal: string) {
@@ -190,6 +192,7 @@ async function gracefulShutdown(signal: string) {
 
   try {
     if (expiryTimer) clearInterval(expiryTimer);
+    if (notificationCleanupTimer) clearInterval(notificationCleanupTimer);
     await server.close();
     await disconnectDatabase();
     await disconnectRedis();
@@ -236,6 +239,14 @@ async function start() {
     setTimeout(() => void checkExpiringSubscriptions(), 30000).unref();
     expiryTimer = setInterval(() => void checkExpiringSubscriptions(), 6 * 60 * 60 * 1000);
     expiryTimer.unref();
+
+    // Purge expired/read notifications (24h quota / 48h standard TTL) on boot (45s) and every 6 hours
+    setTimeout(() => void notificationsService.purgeExpiredNotifications().catch(() => {}), 45000).unref();
+    notificationCleanupTimer = setInterval(
+      () => void notificationsService.purgeExpiredNotifications().catch(() => {}),
+      6 * 60 * 60 * 1000
+    );
+    notificationCleanupTimer.unref();
   } catch (error) {
     logger.error('Failed to start server:', error);
     process.exit(1);

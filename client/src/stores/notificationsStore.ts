@@ -5,11 +5,14 @@ import { notificationsService } from '../services/notifications.service';
 interface NotificationsState {
   items: NotificationItem[];
   unreadCount: number;
+  lastCleared: NotificationItem | null;
   preferences: NotificationPreferencesDto | null;
   isLoading: boolean;
   lastFetchedAt: number;
   fetchNotifications: () => Promise<void>;
   markAsRead: (id: string) => Promise<void>;
+  undoLastCleared: () => Promise<void>;
+  dismissUndo: () => void;
   markAllAsRead: () => Promise<void>;
   fetchPreferences: () => Promise<void>;
   updatePreferences: (updates: Partial<NotificationPreferencesDto>) => Promise<void>;
@@ -19,6 +22,7 @@ interface NotificationsState {
 export const useNotificationsStore = create<NotificationsState>((set, get) => ({
   items: [],
   unreadCount: 0,
+  lastCleared: null,
   preferences: null,
   isLoading: false,
   lastFetchedAt: 0,
@@ -40,13 +44,15 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
 
   markAsRead: async (id: string) => {
     const prev = get().items;
+    const prevUnread = get().unreadCount;
     const target = prev.find((n) => n.id === id);
-    if (!target || target.isRead) return;
+    if (!target) return;
 
-    // Optimistic update
+    // Clear immediately on read from the active inbox
     set((state) => ({
-      items: state.items.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
-      unreadCount: Math.max(0, state.unreadCount - 1),
+      items: state.items.filter((n) => n.id !== id),
+      unreadCount: Math.max(0, state.unreadCount - (target.isRead ? 0 : 1)),
+      lastCleared: target,
     }));
 
     try {
@@ -55,24 +61,57 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
       // Revert quietly if failed
       set({
         items: prev,
-        unreadCount: prev.filter((n) => !n.isRead).length,
+        unreadCount: prevUnread,
+        lastCleared: null,
       });
     }
   },
 
+  undoLastCleared: async () => {
+    const target = get().lastCleared;
+    if (!target) return;
+
+    const prev = get().items;
+    const prevUnread = get().unreadCount;
+
+    set((state) => {
+      if (state.items.some((n) => n.id === target.id)) {
+        return { lastCleared: null };
+      }
+      const restored = [{ ...target, isRead: false, readAt: null }, ...state.items].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      return {
+        items: restored,
+        unreadCount: state.unreadCount + 1,
+        lastCleared: null,
+      };
+    });
+
+    try {
+      await notificationsService.markUnread(target.id);
+    } catch {
+      set({ items: prev, unreadCount: prevUnread });
+    }
+  },
+
+  dismissUndo: () => set({ lastCleared: null }),
+
   markAllAsRead: async () => {
     const prev = get().items;
-    set((state) => ({
-      items: state.items.map((n) => ({ ...n, isRead: true })),
+    const prevUnread = get().unreadCount;
+    set({
+      items: [],
       unreadCount: 0,
-    }));
+      lastCleared: null,
+    });
 
     try {
       await notificationsService.markAllRead();
     } catch {
       set({
         items: prev,
-        unreadCount: prev.filter((n) => !n.isRead).length,
+        unreadCount: prevUnread,
       });
     }
   },
@@ -99,5 +138,13 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     }
   },
 
-  reset: () => set({ items: [], unreadCount: 0, preferences: null, isLoading: false, lastFetchedAt: 0 }),
+  reset: () =>
+    set({
+      items: [],
+      unreadCount: 0,
+      lastCleared: null,
+      preferences: null,
+      isLoading: false,
+      lastFetchedAt: 0,
+    }),
 }));

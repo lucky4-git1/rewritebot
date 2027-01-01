@@ -80,6 +80,15 @@ export class NotificationsController {
     successResponse(reply, updated);
   }
 
+  async markUnread(
+    request: FastifyRequest<{ Params: { id: string } }>,
+    reply: FastifyReply
+  ): Promise<void> {
+    const userId = (request as any).user?.id;
+    const updated = await notificationsService.markAsUnread(userId, request.params.id);
+    successResponse(reply, updated);
+  }
+
   async markAllRead(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     const userId = (request as any).user?.id;
     const result = await notificationsService.markAllAsRead(userId);
